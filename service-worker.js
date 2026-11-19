@@ -9,7 +9,7 @@
 //
 // Bump CACHE_VERSION when a precached library changes, or to force every
 // installed copy to discard what it has.
-const CACHE_VERSION = 'pdf-studio-v35';
+const CACHE_VERSION = 'pdf-studio-v36';
 
 const PRECACHE = [
   './',
@@ -20,6 +20,7 @@ const PRECACHE = [
   './db.js',
   './manifest.json',
   './changelog.json',
+  './fund-names.json',
   './lib/pdfjs/pdf.js',
   './lib/pdfjs/pdfw-a.js',
   './lib/pdfjs/pdfw-b.js',

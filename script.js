@@ -1,4 +1,4 @@
-import { initDB, saveFiles, getFiles, saveNote, getNotes, updateNote, deleteNote, exportAllNotes, importAllNotes, getNotesForFile, clearAllFiles } from './db.js?v=2026.10.22';
+import { initDB, saveFiles, getFiles, countFiles, saveNote, getNotes, updateNote, deleteNote, exportAllNotes, importAllNotes, getNotesForFile, clearAllFiles } from './db.js?v=2026.11.19';
 
 // PDF.js is configured in index.html via ES module import
 // The global pdfjsLib is set there, we just verify it's available
@@ -18,6 +18,9 @@ let currentFileFilter = 'all';
 
 let currentZoomMode = 'height';
 let currentScale = 1.0;
+const MAX_CANVAS_PIXELS = 16000000;
+const PINCH_MIN_SCALE = 0.3;
+const PINCH_MAX_SCALE = 5.0;
 
 let paragraphSelectionModeActive = false;
 let currentPageTextContent = null;
@@ -125,7 +128,17 @@ const restoreSessionBtn = document.getElementById('restore-session-btn');
 const emptyState = document.getElementById('empty-state');
 const emptyStateWrap = document.getElementById('empty-state-wrap');
 const canvasWrapper = document.getElementById('canvas-wrapper');
+const toolbarElem = document.getElementById('toolbar');
 const toolbarToggleTab = document.getElementById('toolbar-toggle-tab');
+const toolbarCloseBtn = document.getElementById('toolbar-close-btn');
+const drawerBackdrop = document.getElementById('drawer-backdrop');
+const resultsKeywordChip = document.getElementById('results-keyword-chip');
+const resultsClearBtn = document.getElementById('results-clear-btn');
+const activeToolBar = document.getElementById('active-tool-bar');
+const activeToolLabel = document.getElementById('active-tool-label');
+const activeToolClearBtn = document.getElementById('active-tool-clear-btn');
+const activeToolCopyBtn = document.getElementById('active-tool-copy-btn');
+const activeToolDoneBtn = document.getElementById('active-tool-done-btn');
 
 // === Mode Status ===
 let localMagnifierEnabled = false;
@@ -189,6 +202,10 @@ function resetApp() {
     if (textLayerDivGlobal) textLayerDivGlobal.innerHTML = '';
     if (resultsList) resultsList.innerHTML = '';
     if (notesLayer) notesLayer.innerHTML = '';
+    if (searchInputElem) searchInputElem.value = '';
+    syncClearSearchBtn();
+    deactivateAllModes();
+    document.body.classList.remove('reading-mode', 'reading-ui');
 
     // Reset dropdowns
     const dropdowns = [
@@ -207,6 +224,7 @@ function resetApp() {
     // Show/hide file input
     if (fileInputLabel) fileInputLabel.style.display = 'inline-flex';
     if (clearSessionBtn) clearSessionBtn.style.display = 'none';
+    updateFileSwitchDropdown();
     syncRestoreButton();
 
     updatePageControls();
@@ -255,7 +273,7 @@ async function loadAndProcessFiles(files) {
         return new Promise((resolve) => {
             if (isDocx(file)) {
                 docxQueue = docxQueue
-                    .then(() => import('./docx.js?v=2026.10.22'))
+                    .then(() => import('./docx.js?v=2026.11.19'))
                     .then(({ docxToPdf }) => docxToPdf(file, isMobileView(), (n, total) =>
                         showLoadingOverlay(`轉換 Word 文件中... ${n} / ${total} 頁`)))
                     .then(data => {
@@ -264,7 +282,7 @@ async function loadAndProcessFiles(files) {
                         return window.pdfWorkerReady.then(() =>
                             window.pdfjsLib.getDocument({ data, isEvalSupported: false, enableXfa: false }).promise);
                     })
-                    .then(pdf => resolve({ pdf, name: file.name }))
+                    .then(pdf => resolve({ pdf, name: file.name, sourceFile: file }))
                     .catch(reason => {
                         console.error(`Error converting ${file.name}:`, reason);
                         showNotification(`「${file.name}」轉換失敗，已略過。`, 'error');
@@ -286,11 +304,15 @@ async function loadAndProcessFiles(files) {
                     isEvalSupported: false,
                     enableXfa: false
                 }).promise).then(pdf => {
-                    resolve({ pdf, name: file.name });
+                    resolve({ pdf, name: file.name, sourceFile: file });
                 }).catch(reason => {
                     console.error(`Error loading ${file.name}:`, reason);
                     resolve(null);
                 });
+            };
+            reader.onerror = () => {
+                console.error(`FileReader failed for ${file.name}:`, reader.error);
+                resolve(null);
             };
             reader.readAsArrayBuffer(file);
         });
@@ -334,16 +356,16 @@ async function loadAndProcessFiles(files) {
         // Update file switch dropdown
         updateFileSwitchDropdown();
 
-        // Cache the session only now: saving first meant one unreadable PDF
-        // replaced a good cached set, so "開啟上次檔案" just failed again.
+        // Cache only the files that actually succeeded so "開啟上次檔案" never
+        // keeps broken entries or wipes out a good session on invalid files.
         try {
-            await saveFiles(Array.from(files, f => converted.get(f) || f));
+            await saveFiles(loadedPdfs.map(r => converted.get(r.sourceFile) || r.sourceFile));
         } catch (dbError) {
             console.warn('Could not save session to IndexedDB', dbError);
         }
 
         if (fileInputLabel) fileInputLabel.style.display = 'none';
-        if (clearSessionBtn) clearSessionBtn.style.display = 'inline-block';
+        if (clearSessionBtn) clearSessionBtn.style.display = 'inline-flex';
         if (restoreSessionBtn) restoreSessionBtn.style.display = 'none';
 
     } catch (error) {
@@ -354,18 +376,27 @@ async function loadAndProcessFiles(files) {
     }
 }
 
-// Mobile UI Enhancements — floating panel above FAB
+// Mobile UI Enhancements — drawer & floating speed dial
 const mainFab = document.getElementById('main-fab');
 const fabSpeedDial = document.getElementById('fab-speed-dial');
+const clearSearchBtn = document.getElementById('clear-search-btn');
+
+function setMenuOpen(open) {
+    const isOpen = Boolean(open);
+    appContainer?.classList.toggle('menu-active', isOpen);
+    toolbarToggleTab?.setAttribute('aria-expanded', String(isOpen));
+}
 
 const closeFabPanel = () => {
     fabSpeedDial?.classList.remove('active');
     mainFab?.classList.remove('active');
+    mainFab?.setAttribute('aria-expanded', 'false');
 };
 
 const openFabPanel = () => {
     fabSpeedDial?.classList.add('active');
     mainFab?.classList.add('active');
+    mainFab?.setAttribute('aria-expanded', 'true');
 };
 
 if (mainFab) {
@@ -391,7 +422,7 @@ document.addEventListener('click', (e) => {
         appContainer?.classList.contains('menu-active') &&
         !e.target.closest('#toolbar') &&
         !e.target.closest('#toolbar-toggle-tab')) {
-        appContainer.classList.remove('menu-active');
+        setMenuOpen(false);
     }
 });
 
@@ -451,12 +482,12 @@ async function handleRestoreSession() {
 }
 
 // A restore button with nothing behind it is worse than no button, so its
-// visibility follows what is actually stored.
+// visibility follows what is actually stored without reading blobs into RAM.
 async function syncRestoreButton() {
     if (!restoreSessionBtn) return;
     try {
-        const files = await getFiles();
-        restoreSessionBtn.style.display = files?.length ? '' : 'none';
+        const count = await countFiles();
+        restoreSessionBtn.style.display = count > 0 ? '' : 'none';
     } catch (err) {
         console.warn('Could not read the stored session:', err);
         restoreSessionBtn.style.display = 'none';
@@ -478,7 +509,7 @@ fileInput?.addEventListener('change', async function (e) {
 
         // Auto-close menu in mobile mode
         if (isMobileView() && appContainer?.classList.contains('menu-active')) {
-            appContainer.classList.remove('menu-active');
+            setMenuOpen(false);
         }
     } catch (loadError) {
         console.error("Failed to load or process PDF files:", loadError);
@@ -558,17 +589,9 @@ function openNoteModal(note = null) {
     }
     noteModal?.classList.add('active');
 
-    // Mobile Check: Read-only mode for notes
-    if (isMobileView()) {
-        if (noteContentInput) {
-            noteContentInput.readOnly = true;
-            noteContentInput.placeholder = "手機模式下僅供閱讀";
-        }
-    } else {
-        if (noteContentInput) {
-            noteContentInput.readOnly = false;
-            noteContentInput.placeholder = "在此輸入筆記內容...";
-        }
+    if (noteContentInput) {
+        noteContentInput.readOnly = false;
+        noteContentInput.placeholder = "在此輸入筆記內容...";
     }
 
     setTimeout(() => noteContentInput?.focus(), 100);
@@ -793,13 +816,15 @@ importNotesInput?.addEventListener('change', async (e) => {
 
 // === Magnifier Function ===
 function sizeLocalMagnifier() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     LOCAL_MAGNIFIER_WIDTH = Math.min(560, Math.max(240, window.innerWidth - 24));
     LOCAL_MAGNIFIER_HEIGHT = Math.round(LOCAL_MAGNIFIER_WIDTH * 0.36);
-    if (magnifierCanvas && magnifierGlass) {
+    if (magnifierCanvas && magnifierGlass && localMagnifierCtx) {
         magnifierGlass.style.width = `${LOCAL_MAGNIFIER_WIDTH}px`;
         magnifierGlass.style.height = `${LOCAL_MAGNIFIER_HEIGHT}px`;
-        magnifierCanvas.width = LOCAL_MAGNIFIER_WIDTH;
-        magnifierCanvas.height = LOCAL_MAGNIFIER_HEIGHT;
+        magnifierCanvas.width = Math.round(LOCAL_MAGNIFIER_WIDTH * dpr);
+        magnifierCanvas.height = Math.round(LOCAL_MAGNIFIER_HEIGHT * dpr);
+        localMagnifierCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 }
 
@@ -809,11 +834,11 @@ function initLocalMagnifier() {
         LOCAL_MAGNIFIER_ZOOM_LEVEL = parseFloat(localMagnifierZoomSelector.value);
     }
     if (localMagnifierZoomControlsDiv) {
-        localMagnifierZoomControlsDiv.style.display = 'none';
+        localMagnifierZoomControlsDiv.hidden = true;
     }
 }
 
-function updateLocalMagnifier(clientX, clientY) {
+function updateLocalMagnifier(clientX, clientY, isTouch = false) {
     // canvasWrapper is already a module-level element; the getElementById here
     // ran on every pointer move.
     if (!localMagnifierEnabled || !canvas || !magnifierGlass || !localMagnifierCtx || !canvasWrapper) {
@@ -871,12 +896,23 @@ function updateLocalMagnifier(clientX, clientY) {
         );
     }
 
-    // Position glass relative to its parent (canvas-wrapper)
-    const magnifierTop = pointYInWrapper - (LOCAL_MAGNIFIER_HEIGHT / 2);
-    const magnifierLeft = pointXInWrapper - (LOCAL_MAGNIFIER_WIDTH / 2);
+    // Position glass relative to its parent (canvas-wrapper).
+    // On touch devices, offset above the finger (or below near the top edge)
+    // and clamp within the visible horizontal viewport so the strip isn't covered or clipped.
+    let magnifierTop = pointYInWrapper - (LOCAL_MAGNIFIER_HEIGHT / 2);
+    let magnifierLeft = pointXInWrapper - (LOCAL_MAGNIFIER_WIDTH / 2);
 
-    // Offset the glass slightly to be above the cursor or following it
-    // Here we'll center it on the cursor for direct feedback
+    if (isTouch && pdfContainer) {
+        const containerRect = pdfContainer.getBoundingClientRect();
+        const minLeft = containerRect.left - wrapperRect.left + 8;
+        const maxLeft = Math.max(minLeft, containerRect.right - wrapperRect.left - LOCAL_MAGNIFIER_WIDTH - 8);
+        magnifierLeft = Math.min(maxLeft, Math.max(minLeft, magnifierLeft));
+
+        const aboveTop = pointYInWrapper - LOCAL_MAGNIFIER_HEIGHT - 48;
+        const minTop = containerRect.top - wrapperRect.top + 8;
+        magnifierTop = aboveTop >= minTop ? aboveTop : pointYInWrapper + 48;
+    }
+
     magnifierGlass.style.top = `${magnifierTop}px`;
     magnifierGlass.style.left = `${magnifierLeft}px`;
 }
@@ -884,7 +920,7 @@ function updateLocalMagnifier(clientX, clientY) {
 // === UI Control Updates ===
 function updateZoomControls() {
     if (!zoomLevelDisplay) return;
-    zoomLevelDisplay.textContent = `${Math.round(currentScale * 100)}% `;
+    zoomLevelDisplay.textContent = `${Math.round(currentScale * 100)}%`;
 
     fitWidthBtns?.forEach(btn => {
         btn.classList.toggle('active', currentZoomMode === 'width');
@@ -908,7 +944,7 @@ function updateFileSwitchDropdown() {
     if (pdfDocs.length === 0) {
         const defaultOption = document.createElement('option');
         defaultOption.value = '';
-        defaultOption.textContent = '-- No Files --';
+        defaultOption.textContent = '-- 選擇檔案 --';
         fileSwitchDropdown.appendChild(defaultOption);
         fileSwitchDropdown.disabled = true;
         return;
@@ -1015,15 +1051,35 @@ function highlightCurrentResult() {
     });
 }
 
+function syncActiveToolBar() {
+    const hasDocs = pdfDocs.length > 0;
+    let label = '';
+    if (hasDocs) {
+        if (localMagnifierEnabled) label = '放大鏡';
+        else if (highlighterEnabled) label = '螢光筆標記中';
+        else if (textSelectionModeActive) label = paragraphSelectionModeActive ? '段落選取中' : '文字選取中';
+        else if (notesModeActive) label = '點擊頁面新增筆記';
+    }
+    const anyActive = Boolean(label);
+    document.body.classList.toggle('has-active-tool', anyActive);
+    if (!activeToolBar) return;
+    activeToolBar.hidden = !anyActive;
+    if (!anyActive) return;
+
+    if (activeToolLabel) activeToolLabel.textContent = label;
+    if (localMagnifierZoomControlsDiv) localMagnifierZoomControlsDiv.hidden = !localMagnifierEnabled;
+    if (activeToolClearBtn) activeToolClearBtn.hidden = !highlighterEnabled;
+    if (activeToolCopyBtn) activeToolCopyBtn.hidden = !textSelectionModeActive;
+}
+
 function updatePageControls() {
-    const fabContainer = document.getElementById('floating-action-buttons');
     const hasDocs = pdfDocs.length > 0;
     appContainer?.classList.toggle('has-docs', hasDocs);
+    appContainer?.classList.toggle('single-doc-loaded', pdfDocs.length <= 1);
     highlightCurrentResult();
 
-    if (!pageNumDisplay || !fabContainer) {
-        if (!hasDocs && pageNumDisplay) pageNumDisplay.textContent = '- / -';
-        if (!hasDocs && fabContainer) fabContainer.style.display = 'none';
+    if (!pageNumDisplay) {
+        syncActiveToolBar();
         return;
     }
 
@@ -1032,7 +1088,7 @@ function updatePageControls() {
         pageSlider, toggleUnderlineBtn, toggleHighlighterBtn, clearHighlighterBtn,
         toggleTextSelectionBtn, sharePageBtn, toggleLocalMagnifierBtn,
         localMagnifierZoomSelector, copyPageTextBtn, toggleNotesBtn, viewNotesBtn,
-        ...zoomInBtns, ...zoomOutBtns, // <-- 修正：使用新的陣列
+        ...zoomInBtns, ...zoomOutBtns,
         ...fitWidthBtns, ...fitHeightBtns, toggleParagraphSelectionBtn
     ];
 
@@ -1050,10 +1106,8 @@ function updatePageControls() {
             pageSlider.max = 1;
             pageSlider.value = 1;
         }
-        fabContainer.style.display = 'none';
-        if (localMagnifierZoomControlsDiv) {
-            localMagnifierZoomControlsDiv.style.display = 'none';
-        }
+        if (pageChip) pageChip.textContent = '–/–';
+        syncActiveToolBar();
         updateResultsNav();
         return;
     }
@@ -1103,50 +1157,49 @@ function updatePageControls() {
         pageChip.textContent = hasDocs ? `${currentPage}/${globalTotalPages}` : '–/–';
     }
 
-    fabContainer.style.display = 'flex';
-
     // Update button states
     toggleUnderlineBtn?.classList.toggle('active', showSearchResultsHighlights);
 
     if (toggleHighlighterBtn) {
         toggleHighlighterBtn.classList.toggle('active', highlighterEnabled);
-        toggleHighlighterBtn.title = highlighterEnabled ? '關閉螢光筆' : '開啟螢光筆';
+        toggleHighlighterBtn.title = highlighterEnabled ? '關閉螢光筆' : '開啟／關閉螢光筆標記';
     }
 
     if (toggleTextSelectionBtn) {
         toggleTextSelectionBtn.classList.toggle('active', textSelectionModeActive);
-        toggleTextSelectionBtn.title = textSelectionModeActive ? '關閉文字選取' : '開啟文字選取';
+        toggleTextSelectionBtn.title = textSelectionModeActive ? '關閉文字選取' : '開啟／關閉文字選取';
     }
 
     toggleParagraphSelectionBtn?.classList.toggle('active', paragraphSelectionModeActive);
 
-    if (sharePageBtn) sharePageBtn.disabled = !navigator.share;
+    if (sharePageBtn) {
+        const canShare = Boolean(navigator.share);
+        sharePageBtn.hidden = !canShare;
+        sharePageBtn.disabled = !canShare;
+    }
 
     if (toggleLocalMagnifierBtn) {
         toggleLocalMagnifierBtn.classList.toggle('active', localMagnifierEnabled);
-        toggleLocalMagnifierBtn.title = localMagnifierEnabled ? '關閉放大鏡' : '開啟放大鏡';
+        toggleLocalMagnifierBtn.title = localMagnifierEnabled ? '關閉放大鏡' : '開啟／關閉放大鏡';
     }
 
     if (toggleNotesBtn) {
         toggleNotesBtn.classList.toggle('active', notesModeActive);
-        toggleNotesBtn.title = notesModeActive ? '關閉筆記模式' : '開啟筆記模式';
+        toggleNotesBtn.title = notesModeActive ? '關閉筆記模式' : '點擊頁面新增筆記';
     }
 
-    if (localMagnifierZoomControlsDiv) {
-        localMagnifierZoomControlsDiv.style.display = (hasDocs && localMagnifierEnabled) ? 'flex' : 'none';
+    if (copyPageTextBtn) {
+        copyPageTextBtn.disabled = !hasDocs;
+        copyPageTextBtn.title = '複製本頁全部文字';
     }
 
     const isTSModeActive = textSelectionModeActive;
-    if (copyPageTextBtn) {
-        copyPageTextBtn.disabled = !hasDocs || !isTSModeActive;
-        copyPageTextBtn.title = isTSModeActive ? '複製頁面文字' : '請先開啟文字選取模式';
-    }
-
     if (toggleParagraphSelectionBtn) {
         toggleParagraphSelectionBtn.disabled = !hasDocs || !isTSModeActive;
-        toggleParagraphSelectionBtn.title = isTSModeActive ? '開啟段落選取' : '請先開啟文字選取模式';
+        toggleParagraphSelectionBtn.title = isTSModeActive ? '點擊段落快速選取' : '請先開啟文字選取模式';
     }
 
+    syncActiveToolBar();
     updateResultsNav();
     updateZoomControls();
     updateFileSwitchSelection();
@@ -1156,8 +1209,8 @@ function updatePageControls() {
 notesLayer?.addEventListener('click', (e) => {
     if (!notesModeActive) return;
 
-    // Prevent adding note when clicking on existing markers
-    if (e.target.classList.contains('note-marker')) return;
+    // Prevent adding note when clicking on existing markers (or their child SVG icon)
+    if (e.target.closest('.note-marker')) return;
 
     const rect = canvasWrapper.getBoundingClientRect();
     const xPercent = ((e.clientX - rect.left) / rect.width) * 100;
@@ -1255,10 +1308,13 @@ function renderPage(globalPageNum, highlightPattern = null) {
 
         const viewportCss = page.getViewport({ scale: scaleForCss });
         currentViewport = viewportCss;
-        // Item 5: Dynamic QUALITY_FACTOR — Retina already has high dpr, no need to double
+        // Item 5: Dynamic QUALITY_FACTOR & iOS canvas pixel cap
         const devicePixelRatio = window.devicePixelRatio || 1;
         const QUALITY_FACTOR = devicePixelRatio >= 2 ? 1.0 : 1.5;
-        const renderScale = scaleForCss * devicePixelRatio * QUALITY_FACTOR;
+        const rawRenderScale = scaleForCss * devicePixelRatio * QUALITY_FACTOR;
+        const pageArea = Math.max(1, viewportOriginal.width * viewportOriginal.height);
+        const maxRenderScale = Math.sqrt(MAX_CANVAS_PIXELS / pageArea);
+        const renderScale = Math.min(rawRenderScale, maxRenderScale);
         const viewportRender = page.getViewport({ scale: renderScale });
 
         canvas.width = viewportRender.width;
@@ -1398,7 +1454,7 @@ function renderTextLayer(page, viewport, highlightPattern, docIndex, localPage, 
             if (isStale() || !highlightPattern) return;
             for (const span of textLayerDivGlobal.querySelectorAll('span[role="presentation"]')) {
                 highlightPattern.lastIndex = 0;
-                if (highlightPattern.test(span.textContent)) {
+                if (highlightPattern.test(normalizeText(span.textContent))) {
                     span.classList.add('wavy-underline');
                 }
             }
@@ -1564,7 +1620,7 @@ async function drawThumbnailMatches(docIndex, localPageNum, viewport, ctx, patte
     for (const item of textContent.items) {
         if (!item.str) continue;
         pattern.lastIndex = 0;
-        if (!pattern.test(item.str)) continue;
+        if (!pattern.test(normalizeText(item.str))) continue;
 
         // item.transform is text space; this puts its baseline on the canvas.
         const [a, b, , , e, f] = pdfjsLib.Util.transform(viewport.transform, item.transform);
@@ -1690,7 +1746,7 @@ function searchKeyword() {
 
     if (!pdfDocs.length || !input) {
         if (pdfDocs.length > 0) renderPage(currentPage, null);
-        if (panelResultsDropdown) panelResultsDropdown.innerHTML = '<option value="">Search Results</option>';
+        if (panelResultsDropdown) panelResultsDropdown.innerHTML = '<option value="">搜尋結果</option>';
         if (resultsList) resultsList.innerHTML = '';
         updateResultsNav();
         return;
@@ -1701,14 +1757,14 @@ function searchKeyword() {
         pattern = createSearchPattern(input);
         if (!pattern) {
             if (pdfDocs.length > 0) renderPage(currentPage, null);
-                if (panelResultsDropdown) panelResultsDropdown.innerHTML = '<option value="">Search Results</option>';
+            if (panelResultsDropdown) panelResultsDropdown.innerHTML = '<option value="">搜尋結果</option>';
             if (resultsList) resultsList.innerHTML = '';
             updateResultsNav();
             return;
         }
     } catch (e) {
         showNotification('正規表達式錯誤：' + e.message, 'error');
-        if (panelResultsDropdown) panelResultsDropdown.innerHTML = '<option value="">Search Results</option>';
+        if (panelResultsDropdown) panelResultsDropdown.innerHTML = '<option value="">搜尋結果</option>';
         if (resultsList) resultsList.innerHTML = '';
         updateResultsNav();
         return;
@@ -1797,7 +1853,7 @@ function searchKeyword() {
         }
 
         if (isMobileView() && appContainer?.classList.contains('menu-active')) {
-            appContainer.classList.remove('menu-active');
+            setMenuOpen(false);
         }
     }).catch(err => {
         if (searchToken !== currentSearchToken) return;
@@ -1849,6 +1905,9 @@ function stepResult(delta) {
 }
 
 function syncResultsBar() {
+    if (resultsKeywordChip) {
+        resultsKeywordChip.textContent = searchInputElem?.value.trim() || '';
+    }
     if (!resultsCount) return;
     const results = getFilteredResults();
     if (results.length === 0) {
@@ -1867,6 +1926,13 @@ document.getElementById('results-collapse-btn')?.addEventListener('click', () =>
     setResultsCollapsed(true);
 });
 
+resultsClearBtn?.addEventListener('click', e => {
+    e.stopPropagation();
+    if (searchInputElem) searchInputElem.value = '';
+    syncClearSearchBtn();
+    searchKeyword();
+});
+
 resultsPanelHeader?.addEventListener('click', () => {
     if (!isMobileView()) return;
     setResultsCollapsed(!document.body.classList.contains('results-collapsed'));
@@ -1882,18 +1948,32 @@ nextResultBtn?.addEventListener('click', e => {
     stepResult(1);
 });
 
-// ponytail: bottom bars need the sheet's real height.
-// +12 matches the mobile sheet's bottom gutter.
+// ponytail: bottom bars need the sheet's real height on mobile,
+// and desktop/tablet FABs & nav overlay need the side panel's real width.
 function syncPanelHeight() {
     const visible = document.body.classList.contains('results-bar-visible');
-    const h = visible && searchResultsPanel ? searchResultsPanel.offsetHeight + 12 : 0;
+    const mobile = isMobileView();
+    const h = visible && mobile && searchResultsPanel ? searchResultsPanel.offsetHeight + 12 : 0;
+    const w = visible && !mobile && searchResultsPanel ? searchResultsPanel.offsetWidth : 0;
     document.body.style.setProperty('--panel-h', `${h}px`);
+    document.body.style.setProperty('--results-panel-w', `${w}px`);
+}
+
+function syncToolbarHeight() {
+    if (!toolbarElem || isMobileView()) {
+        document.body.style.removeProperty('--toolbar-h');
+        return;
+    }
+    document.body.style.setProperty('--toolbar-h', `${toolbarElem.offsetHeight}px`);
 }
 
 // The sheet grows and shrinks on its own: list mode versus thumbnail mode,
 // a new set of results, a rotated phone. Measuring once was not enough.
 if (searchResultsPanel && 'ResizeObserver' in window) {
     new ResizeObserver(syncPanelHeight).observe(searchResultsPanel);
+}
+if (toolbarElem && 'ResizeObserver' in window) {
+    new ResizeObserver(syncToolbarHeight).observe(toolbarElem);
 }
 
 function updateResultsNav() {
@@ -1936,7 +2016,7 @@ function updateFilterAndResults(selectedFile = 'all') {
             filteredResults.forEach(result => {
                 const option = document.createElement('option');
                 option.value = result.page;
-                option.innerHTML = `第 ${result.page} 頁：${result.summary}`;
+                option.textContent = `第 ${result.page} 頁：${plainSummary(result.summary)}`;
                 dropdown.appendChild(option);
             });
         }
@@ -2023,7 +2103,9 @@ function drawTocPage(entries, startIndex, keyword, pageNo, pageCount) {
         g.fillText(clip(e.snippet, c.width - 200), 110, y + 34);
         y += 66;
     });
-    return c.toDataURL('image/png');
+    const dataUrl = c.toDataURL('image/png');
+    c.width = c.height = 0;
+    return dataUrl;
 }
 
 async function exportResultsToPdf() {
@@ -2087,7 +2169,7 @@ searchActionButton?.addEventListener('click', searchKeyword);
 // In reading mode, go straight back to the page with the results showing.
 searchActionButton?.addEventListener('click', () => {
     if (!document.body.classList.contains('reading-mode')) return;
-    appContainer?.classList.remove('menu-active');
+    setMenuOpen(false);
     document.body.classList.add('reading-ui');
 });
 searchInputElem?.addEventListener('keypress', e => {
@@ -2219,10 +2301,25 @@ pageToGoInput?.addEventListener('keypress', e => {
     }
 });
 
+let sliderRenderTimer = null;
 pageSlider?.addEventListener('input', () => {
-    const newPage = parseInt(pageSlider.value);
+    const newPage = parseInt(pageSlider.value, 10);
+    if (isNaN(newPage)) return;
     if (pageToGoInput) pageToGoInput.value = newPage;
-    if (currentPage !== newPage) goToPage(newPage, getPatternFromSearchInput());
+    if (pageChip) pageChip.textContent = `${newPage}/${globalTotalPages}`;
+    if (pageNumDisplay) pageNumDisplay.textContent = `第 ${newPage} / ${globalTotalPages} 頁`;
+    clearTimeout(sliderRenderTimer);
+    sliderRenderTimer = setTimeout(() => {
+        if (currentPage !== newPage) goToPage(newPage, getPatternFromSearchInput());
+    }, 80);
+});
+
+pageSlider?.addEventListener('change', () => {
+    clearTimeout(sliderRenderTimer);
+    const newPage = parseInt(pageSlider.value, 10);
+    if (!isNaN(newPage) && currentPage !== newPage) {
+        goToPage(newPage, getPatternFromSearchInput());
+    }
 });
 
 // === Tool Buttons ===
@@ -2243,7 +2340,7 @@ function deactivateAllModes(except = null) {
         localMagnifierEnabled = false;
         if (toggleLocalMagnifierBtn) toggleLocalMagnifierBtn.classList.remove('active');
         if (magnifierGlass) magnifierGlass.style.display = 'none';
-        if (localMagnifierZoomControlsDiv) localMagnifierZoomControlsDiv.style.display = 'none';
+        if (localMagnifierZoomControlsDiv) localMagnifierZoomControlsDiv.hidden = true;
     }
     if (except !== 'selection') {
         textSelectionModeActive = false;
@@ -2262,6 +2359,10 @@ function deactivateAllModes(except = null) {
     }
     updatePageControls();
 }
+
+activeToolDoneBtn?.addEventListener('click', () => deactivateAllModes());
+activeToolClearBtn?.addEventListener('click', () => clearHighlighterBtn?.click());
+activeToolCopyBtn?.addEventListener('click', () => copyPageTextBtn?.click());
 
 toggleHighlighterBtn?.addEventListener('click', () => {
     if (!pdfDocs.length) return;
@@ -2353,6 +2454,12 @@ closeNotesList?.addEventListener('click', () => {
     notesListPanel?.classList.remove('active');
     restoreFocus();
 });
+notesListPanel?.addEventListener('click', e => {
+    if (e.target === notesListPanel) {
+        notesListPanel.classList.remove('active');
+        restoreFocus();
+    }
+});
 
 copyPageTextBtn?.addEventListener('click', async () => {
     if (!pdfDocs.length || pageRendering) return;
@@ -2364,8 +2471,7 @@ copyPageTextBtn?.addEventListener('click', async () => {
     }
 
     try {
-        const page = await pageInfo.doc.getPage(pageInfo.localPage);
-        const textContent = await page.getTextContent();
+        const textContent = await getCachedTextContent(pageInfo.docIndex, pageInfo.localPage);
         const pageText = textContent.items.map(item => item.str).join('\n');
         await navigator.clipboard.writeText(pageText);
         showNotification('已複製整頁文字到剪貼簿', 'success');
@@ -2580,6 +2686,7 @@ sharePageBtn?.addEventListener('click', async () => {
     const originalBtnText = sharePageBtn.innerHTML;
     sharePageBtn.disabled = true;
     sharePageBtn.innerHTML = '<span class="loading-spinner"></span> 準備中...';
+    let tc = null;
 
     try {
         const pageInfo = getDocAndLocalPage(currentPage);
@@ -2593,7 +2700,7 @@ sharePageBtn?.addEventListener('click', async () => {
         );
         const shareViewport = page.getViewport({ scale: shareScale });
 
-        const tc = document.createElement('canvas');
+        tc = document.createElement('canvas');
         tc.width = Math.floor(shareViewport.width);
         tc.height = Math.floor(shareViewport.height);
         const tctx_share = tc.getContext('2d');
@@ -2639,6 +2746,7 @@ sharePageBtn?.addEventListener('click', async () => {
             showNotification('分享失敗：' + er.message, 'error');
         }
     } finally {
+        if (tc) tc.width = tc.height = 0;
         sharePageBtn.disabled = false;
         sharePageBtn.innerHTML = originalBtnText;
     }
@@ -2655,7 +2763,8 @@ let magnifierQueued = false;
 
 function handlePointerMoveForLocalMagnifier(e) {
     if (!localMagnifierEnabled) return;
-    if (e.type === 'touchmove' || e.type === 'touchstart') e.preventDefault();
+    const isTouch = e.type.startsWith('touch');
+    if (isTouch) e.preventDefault();
 
     let clientX, clientY;
     if (e.touches?.length > 0) {
@@ -2668,12 +2777,14 @@ function handlePointerMoveForLocalMagnifier(e) {
         return;
     }
 
-    magnifierPointer = { clientX, clientY };
+    magnifierPointer = { clientX, clientY, isTouch };
     if (magnifierQueued) return;
     magnifierQueued = true;
     requestAnimationFrame(() => {
         magnifierQueued = false;
-        if (magnifierPointer) updateLocalMagnifier(magnifierPointer.clientX, magnifierPointer.clientY);
+        if (magnifierPointer) {
+            updateLocalMagnifier(magnifierPointer.clientX, magnifierPointer.clientY, magnifierPointer.isTouch);
+        }
     });
 }
 
@@ -2699,6 +2810,12 @@ window.addEventListener('resize', () => {
     clearTimeout(resizeTimeout);
     resizeTimeout = setTimeout(() => {
         sizeLocalMagnifier();
+        syncToolbarHeight();
+        syncPanelHeight();
+        if (!isMobileView()) setMenuOpen(false);
+        if (window.matchMedia('(min-width: 1101px) and (min-height: 501px) and (hover: hover)').matches) {
+            closeFabPanel();
+        }
         if (pdfDocs.length > 0) {
             renderPage(currentPage, getPatternFromSearchInput());
         }
@@ -2706,7 +2823,6 @@ window.addEventListener('resize', () => {
 });
 
 // === Zoom Controls ===
-// *** 修正：全部改用 forEach 迴圈 ***
 fitWidthBtns?.forEach(btn => {
     btn.addEventListener('click', () => {
         currentZoomMode = 'width';
@@ -2724,7 +2840,7 @@ fitHeightBtns?.forEach(btn => {
 zoomInBtns?.forEach(btn => {
     btn.addEventListener('click', () => {
         currentZoomMode = 'custom';
-        currentScale += 0.2;
+        currentScale = Math.min(PINCH_MAX_SCALE, currentScale + 0.2);
         renderPage(currentPage, getPatternFromSearchInput());
     });
 });
@@ -2732,7 +2848,7 @@ zoomInBtns?.forEach(btn => {
 zoomOutBtns?.forEach(btn => {
     btn.addEventListener('click', () => {
         currentZoomMode = 'custom';
-        currentScale = Math.max(0.1, currentScale - 0.2);
+        currentScale = Math.max(PINCH_MIN_SCALE, currentScale - 0.2);
         renderPage(currentPage, getPatternFromSearchInput());
     });
 });
@@ -2799,10 +2915,13 @@ function hideLoadingOverlay() {
     }
 }
 
-// === Touch Gestures ===
+// === Touch Gestures & Pinch Zoom ===
 let touchStartX = 0;
 let touchStartY = 0;
+let touchStartScrollLeft = 0;
+let wasHorizontallyScrollable = false;
 let isSwiping = false;
+let lastPinchEndAt = 0;
 const MIN_SWIPE_DISTANCE_X = 50;
 const MAX_SWIPE_DISTANCE_Y = 60;
 
@@ -2810,17 +2929,20 @@ if (pdfContainer) {
     pdfContainer.addEventListener('touchstart', e => {
         if (highlighterEnabled || textSelectionModeActive ||
             localMagnifierEnabled || paragraphSelectionModeActive ||
-            e.touches.length !== 1) {
+            notesModeActive || e.touches.length !== 1 ||
+            performance.now() - lastPinchEndAt < 250) {
             isSwiping = false;
             return;
         }
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
+        touchStartScrollLeft = pdfContainer.scrollLeft;
+        wasHorizontallyScrollable = pdfContainer.scrollWidth > pdfContainer.clientWidth + 2;
         isSwiping = true;
     }, { passive: true });
 
     pdfContainer.addEventListener('touchend', e => {
-        if (!isSwiping || e.changedTouches.length !== 1) {
+        if (!isSwiping || e.changedTouches.length !== 1 || performance.now() - lastPinchEndAt < 250) {
             isSwiping = false;
             return;
         }
@@ -2828,8 +2950,20 @@ if (pdfContainer) {
         const touchEndY = e.changedTouches[0].clientY;
         const diffX = touchEndX - touchStartX;
         const diffY = touchEndY - touchStartY;
+        isSwiping = false;
 
-        if (Math.abs(diffX) > MIN_SWIPE_DISTANCE_X && Math.abs(diffY) < MAX_SWIPE_DISTANCE_Y) {
+        // Do not flip pages when panning horizontally inside a zoomed-in page
+        if (Math.abs(pdfContainer.scrollLeft - touchStartScrollLeft) > 4) return;
+        if (wasHorizontallyScrollable) {
+            const maxScrollLeft = pdfContainer.scrollWidth - pdfContainer.clientWidth;
+            const atLeftEdge = touchStartScrollLeft <= 2;
+            const atRightEdge = touchStartScrollLeft >= maxScrollLeft - 2;
+            if ((diffX > 0 && !atLeftEdge) || (diffX < 0 && !atRightEdge)) return;
+        }
+
+        if (Math.abs(diffX) > MIN_SWIPE_DISTANCE_X &&
+            Math.abs(diffY) < MAX_SWIPE_DISTANCE_Y &&
+            Math.abs(diffX) > Math.abs(diffY) * 1.5) {
             const isSearchResultMode = searchResults.length > 0;
             if (diffX < 0) {
                 isSearchResultMode ? stepResult(1) : nextPageBtn?.click();
@@ -2837,7 +2971,6 @@ if (pdfContainer) {
                 isSearchResultMode ? stepResult(-1) : prevPageBtn?.click();
             }
         }
-        isSwiping = false;
     });
 
     pdfContainer.addEventListener('touchcancel', () => {
@@ -2845,22 +2978,21 @@ if (pdfContainer) {
     });
 }
 
-// === Pinch Zoom (reading mode) ===
+// === Pinch Zoom (all reading states except drawing / magnifier) ===
 // The page follows the fingers as a CSS transform, then re-renders sharp at
 // the new scale on release, keeping the point between the fingers in place.
-const PINCH_MIN_SCALE = 0.3;
-const PINCH_MAX_SCALE = 5;
 let pinch = null;
 const touchDistance = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 
 if (pdfContainer && canvasWrapper) {
     pdfContainer.addEventListener('touchstart', e => {
-        if (!document.body.classList.contains('reading-mode') || e.touches.length !== 2 || !pdfDocs.length) return;
+        if (e.touches.length !== 2 || !pdfDocs.length || highlighterEnabled || localMagnifierEnabled) return;
+        isSwiping = false;
         const box = canvasWrapper.getBoundingClientRect();
         const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
         const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
         pinch = {
-            dist: touchDistance(e.touches), scale: currentScale, ratio: 1,
+            dist: touchDistance(e.touches) || 1, scale: currentScale, ratio: 1,
             originX: midX - box.left, originY: midY - box.top, midX, midY
         };
         canvasWrapper.style.transformOrigin = `${pinch.originX}px ${pinch.originY}px`;
@@ -2876,14 +3008,17 @@ if (pdfContainer && canvasWrapper) {
 
     const endPinch = e => {
         if (!pinch || e.touches.length) return; // wait for the last finger
+        lastPinchEndAt = performance.now();
         const { ratio, scale, originX, originY, midX, midY } = pinch;
         pinch = null;
         canvasWrapper.style.transform = '';
         if (Math.abs(ratio - 1) < 0.02) return;
         currentZoomMode = 'custom';
-        currentScale = scale * ratio;
+        currentScale = Math.min(PINCH_MAX_SCALE, Math.max(PINCH_MIN_SCALE, scale * ratio));
         renderPage(currentPage, getPatternFromSearchInput());
+        const targetEpoch = currentRenderEpoch;
         const anchor = () => {
+            if (!pdfDocs.length || currentRenderEpoch !== targetEpoch) return;
             if (pageRendering) return requestAnimationFrame(anchor);
             const box = canvasWrapper.getBoundingClientRect();
             pdfContainer.scrollLeft += box.left + originX * ratio - midX;
@@ -2897,7 +3032,7 @@ if (pdfContainer && canvasWrapper) {
 
 // iOS Safari zooms the whole page on its own gesture events.
 document.addEventListener('gesturestart', e => {
-    if (document.body.classList.contains('reading-mode')) e.preventDefault();
+    if (pdfDocs.length && pdfContainer?.contains(e.target)) e.preventDefault();
 });
 
 // === Paragraph Selection Function ===
@@ -3172,8 +3307,35 @@ document.addEventListener('keydown', e => {
     }
 });
 
+async function loadFundNameSuggestions() {
+    const datalist = document.getElementById('fund-name-list');
+    if (!datalist || datalist.children.length > 0) return;
+    try {
+        const res = await fetch('./fund-names.json');
+        if (!res.ok) return;
+        const entries = await res.json();
+        if (!Array.isArray(entries)) return;
+        const frag = document.createDocumentFragment();
+        for (const entry of entries) {
+            const option = document.createElement('option');
+            if (Array.isArray(entry)) {
+                option.value = entry[0];
+                if (entry[1]) option.label = entry[1];
+            } else {
+                option.value = entry;
+            }
+            frag.appendChild(option);
+        }
+        datalist.appendChild(frag);
+    } catch {
+        // Offline before cache or missing JSON: search works without autocomplete
+    }
+}
+
 // === Initialize App ===
 async function initializeApp() {
+    syncToolbarHeight();
+    loadFundNameSuggestions();
     try {
         await initDB();
         await syncRestoreButton();
@@ -3182,11 +3344,16 @@ async function initializeApp() {
     }
 }
 
-// Item 6: CSS Animation Injection block removed — styles now in style.css
-
 // === Mobile Menu Toggle ===
 toolbarToggleTab?.addEventListener('click', () => {
-    appContainer?.classList.toggle('menu-active');
+    setMenuOpen(!appContainer?.classList.contains('menu-active'));
+});
+toolbarCloseBtn?.addEventListener('click', () => {
+    setMenuOpen(false);
+    toolbarToggleTab?.focus();
+});
+drawerBackdrop?.addEventListener('click', () => {
+    setMenuOpen(false);
 });
 
 // === Reading mode ===
@@ -3200,7 +3367,7 @@ function setReadingMode(on) {
     if (on) {
         closeFabPanel();
         deactivateAllModes();
-        appContainer?.classList.remove('menu-active');
+        setMenuOpen(false);
         showNotification('閱讀模式：輕點畫面顯示控制列', 'info');
     }
     // The page gets the room the controls gave up.
@@ -3213,39 +3380,44 @@ readingExitBtn?.addEventListener('click', () => setReadingMode(false));
 // The search box lives in the drawer; open it without leaving reading mode.
 readingSearchBtn?.addEventListener('click', e => {
     e.stopPropagation(); // the document-level handler would close the drawer again
-    appContainer?.classList.add('menu-active');
+    setMenuOpen(true);
     searchInputElem?.focus();
     searchInputElem?.select();
 });
 
 // Close menu when clicking outside on mobile
-pdfContainer?.addEventListener('click', () => {
-    // A tap that only closes the drawer should not also toggle the controls.
-    if (document.body.classList.contains('reading-mode') && !appContainer?.classList.contains('menu-active')) {
+pdfContainer?.addEventListener('click', e => {
+    const closingDrawer = isMobileView() && appContainer?.classList.contains('menu-active');
+    if (closingDrawer) setMenuOpen(false);
+
+    // A tap that closes the drawer/FAB or hits a note pin should not toggle reading UI.
+    if (document.body.classList.contains('reading-mode') &&
+        !closingDrawer &&
+        !fabSpeedDial?.classList.contains('active') &&
+        !e.target.closest('.note-marker')) {
         document.body.classList.toggle('reading-ui');
-    }
-    if (isMobileView() && appContainer?.classList.contains('menu-active')) {
-        appContainer.classList.remove('menu-active');
     }
 });
 
-// Show the pdf.js version the app is actually running, rather than trusting a
-// checked-in text file to be kept in step with it.
+// Show the app version and pdf.js version actually running.
 const appVersionEl = document.querySelector('.app-version');
-if (appVersionEl && window.pdfjsLib?.version) {
-    appVersionEl.textContent += ` · pdf.js ${window.pdfjsLib.version}`;
-}
-
-// === Updates: what's new, new-version notice, changelog ===
-// changelog.json is the one record of releases, newest first. The version at
-// its top when the page loaded is the version running; the same file fetched
-// later saying otherwise means a newer deploy is out.
 const changelogModal = document.getElementById('changelog-modal');
 const changelogTitle = document.getElementById('changelog-title');
 const changelogBody = document.getElementById('changelog-body');
+const closeChangelogBtn = document.getElementById('close-changelog');
 const updateBanner = document.getElementById('update-banner');
 let runningVersion = null;
 
+function updateAppVersionDisplay() {
+    if (!appVersionEl) return;
+    const parts = ['v2'];
+    if (runningVersion) parts.push(runningVersion);
+    if (window.pdfjsLib?.version) parts.push(`pdf.js ${window.pdfjsLib.version}`);
+    appVersionEl.textContent = parts.join(' · ');
+}
+updateAppVersionDisplay();
+
+// === Updates: what's new, new-version notice, changelog ===
 async function fetchChangelog() {
     const res = await fetch('./changelog.json', { cache: 'no-store' });
     if (!res.ok) throw new Error(`changelog ${res.status}`);
@@ -3253,6 +3425,7 @@ async function fetchChangelog() {
 }
 
 function showChangelog(entries, title) {
+    rememberFocus();
     changelogTitle.textContent = title;
     changelogBody.replaceChildren(...entries.map(entry => {
         const section = document.createElement('section');
@@ -3268,6 +3441,12 @@ function showChangelog(entries, title) {
         return section;
     }));
     changelogModal?.classList.add('active');
+    closeChangelogBtn?.focus();
+}
+
+function closeChangelogModal() {
+    changelogModal?.classList.remove('active');
+    restoreFocus();
 }
 
 document.getElementById('changelog-btn')?.addEventListener('click', () => {
@@ -3275,21 +3454,20 @@ document.getElementById('changelog-btn')?.addEventListener('click', () => {
         .then(log => showChangelog(log, '更新紀錄'))
         .catch(() => showNotification('無法載入更新紀錄', 'error'));
 });
-document.getElementById('close-changelog')?.addEventListener('click', () => changelogModal.classList.remove('active'));
+closeChangelogBtn?.addEventListener('click', closeChangelogModal);
 changelogModal?.addEventListener('click', e => {
-    if (e.target === changelogModal) changelogModal.classList.remove('active');
+    if (e.target === changelogModal) closeChangelogModal();
 });
 
 // Once per version: what changed since the version this browser last ran.
-// A first visit has nothing to compare with and gets no popup, but someone
-// who used the app before this notice existed has a saved session to show it.
 fetchChangelog().then(async log => {
     runningVersion = log[0]?.version;
     if (!runningVersion) return;
+    updateAppVersionDisplay();
     let seen = null;
     try { seen = localStorage.getItem('seenVersion'); } catch { /* storage blocked */ }
     if (seen === runningVersion) return;
-    const returning = seen !== null || (await getFiles().catch(() => [])).length > 0;
+    const returning = seen !== null || (await countFiles().catch(() => 0)) > 0;
     if (returning) {
         const since = log.findIndex(entry => entry.version === seen);
         showChangelog(since === -1 ? log.slice(0, 1) : log.slice(0, since), `已更新到 ${runningVersion}`);
@@ -3399,7 +3577,7 @@ const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabi
 let focusBeforeDialog = null;
 
 function openDialogs() {
-    return [noteModal, notesListPanel].filter(d => d?.classList.contains('active'));
+    return [noteModal, notesListPanel, changelogModal].filter(d => d?.classList.contains('active'));
 }
 
 function rememberFocus() {
@@ -3423,12 +3601,21 @@ function restoreFocus() {
 
 document.addEventListener('keydown', e => {
     const dialog = openDialogs().pop();
-    if (!dialog) return;
+    if (!dialog) {
+        if (e.key === 'Escape' && appContainer?.classList.contains('menu-active')) {
+            setMenuOpen(false);
+            toolbarToggleTab?.focus();
+        }
+        return;
+    }
 
     if (e.key === 'Escape') {
         if (dialog === noteModal) closeNoteModalFunc();
-        else dialog.classList.remove('active');
-        restoreFocus();
+        else if (dialog === changelogModal) closeChangelogModal();
+        else {
+            dialog.classList.remove('active');
+            restoreFocus();
+        }
         return;
     }
 
@@ -3448,8 +3635,6 @@ document.addEventListener('keydown', e => {
 });
 
 // Clear button inside the search box
-const clearSearchBtn = document.getElementById('clear-search-btn');
-
 function syncClearSearchBtn() {
     if (clearSearchBtn) clearSearchBtn.hidden = !searchInputElem?.value;
 }

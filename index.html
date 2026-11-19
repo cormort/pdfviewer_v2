@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>PDF 專業工作室 - 關鍵字搜尋與註解</title>
   <!-- Installable web app: manifest + icons + service-worker.js -->
   <link rel="manifest" href="manifest.json">
@@ -16,7 +16,7 @@
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <!-- One ?v= token for every local asset (style.css, script.js, db.js) —
        they used to drift apart. Bump all three with: npm run bump-cache -->
-  <link rel="stylesheet" href="style.css?v=2026.10.22">
+  <link rel="stylesheet" href="style.css?v=2026.11.19">
   <script type="module">
     // Load PDF.js from local files (ES Module)
     import * as pdfjsLib from './lib/pdfjs/pdf.js';
@@ -97,20 +97,23 @@
       <button id="inapp-open-external" type="button" class="btn-primary">用預設瀏覽器開啟</button>
       <button id="inapp-banner-close" type="button" class="close-btn" title="關閉提示" aria-label="關閉提示"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
     </div>
-    <div id="toolbar-toggle-tab" title="開啟選單：開檔、搜尋、翻頁">
+    <div id="drawer-backdrop" aria-hidden="true"></div>
+    <button id="toolbar-toggle-tab" type="button" title="開啟選單：開檔、搜尋、翻頁" aria-label="開啟選單" aria-expanded="false" aria-controls="toolbar">
       <svg class="icon icon-menu" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg>
-      <svg class="icon icon-close" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>
       <span class="fab-label label-menu">選單</span>
-      <span class="fab-label label-close">關閉</span>
-    </div>
+    </button>
     <header id="toolbar">
       <div class="title-section">
         <div class="app-logo">PDF</div>
+        <span class="drawer-title">選單</span>
+        <button id="toolbar-close-btn" type="button" class="close-btn" title="關閉選單" aria-label="關閉選單">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>
+        </button>
       </div>
 
       <div class="file-section">
-        <button id="restore-session-btn" class="btn-secondary" style="display: none;" title="開啟上次使用的檔案" aria-label="開啟上次使用的檔案"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-rotate-ccw"/></svg> 開啟上次檔案</button>
-        <button id="clear-session-btn" class="btn-danger" style="display: none;" title="清除工作階段" aria-label="清除工作階段"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash-2"/></svg>
+        <button id="restore-session-btn" type="button" class="btn-secondary" style="display: none;" title="開啟上次使用的檔案" aria-label="開啟上次使用的檔案"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-rotate-ccw"/></svg> 開啟上次檔案</button>
+        <button id="clear-session-btn" type="button" class="btn-danger" style="display: none;" title="清除工作階段" aria-label="清除工作階段"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash-2"/></svg>
           清除</button>
         <label for="fileInput" class="custom-file-upload">
           <span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder-open"/></svg> 開啟 PDF / Word</span>
@@ -120,588 +123,37 @@
 
       <div class="search-section">
         <div class="search-input-wrap">
-          <input type="text" id="searchInput" placeholder="搜尋關鍵字..." autocomplete="off" list="fund-name-list">
-        <!-- 中央主管機關（自行整理）、基金名稱與別名（基金來源：cormort/excel_merge fund-config.json） -->
-        <datalist id="fund-name-list">
-          <!-- 中央主管機關 -->
-          <option value="總統府"></option>
-          <option value="國家安全會議"></option>
-          <option value="中央研究院"></option>
-          <option value="國史館"></option>
-          <option value="國父陵園管理委員會"></option>
-          <option value="行政院"></option>
-          <option value="立法院"></option>
-          <option value="司法院"></option>
-          <option value="考試院"></option>
-          <option value="監察院"></option>
-          <option value="內政部"></option>
-          <option value="外交部"></option>
-          <option value="國防部"></option>
-          <option value="財政部"></option>
-          <option value="教育部"></option>
-          <option value="法務部"></option>
-          <option value="經濟部"></option>
-          <option value="交通部"></option>
-          <option value="勞動部"></option>
-          <option value="衛生福利部"></option>
-          <option value="文化部"></option>
-          <option value="數位發展部"></option>
-          <option value="農業部"></option>
-          <option value="環境部"></option>
-          <option value="國家發展委員會"></option>
-          <option value="國家科學及技術委員會"></option>
-          <option value="大陸委員會"></option>
-          <option value="金融監督管理委員會"></option>
-          <option value="海洋委員會"></option>
-          <option value="僑務委員會"></option>
-          <option value="國軍退除役官兵輔導委員會"></option>
-          <option value="原住民族委員會"></option>
-          <option value="客家委員會"></option>
-          <option value="行政院主計總處"></option>
-          <option value="行政院人事行政總處"></option>
-          <option value="國立故宮博物院"></option>
-          <option value="中央選舉委員會"></option>
-          <option value="公平交易委員會"></option>
-          <option value="國家通訊傳播委員會"></option>
-          <option value="核能安全委員會"></option>
-          <option value="國家運輸安全調查委員會"></option>
-          <option value="考選部"></option>
-          <option value="銓敘部"></option>
-          <option value="公務人員保障暨培訓委員會"></option>
-          <option value="審計部"></option>
-          <!-- 機關簡稱 -->
-          <option value="國家安全會議" label="國安會"></option>
-          <option value="衛生福利部" label="衛福部"></option>
-          <option value="數位發展部" label="數位部"></option>
-          <option value="數位發展部" label="數發部"></option>
-          <option value="國家發展委員會" label="國發會"></option>
-          <option value="國家科學及技術委員會" label="國科會"></option>
-          <option value="大陸委員會" label="陸委會"></option>
-          <option value="金融監督管理委員會" label="金管會"></option>
-          <option value="海洋委員會" label="海委會"></option>
-          <option value="僑務委員會" label="僑委會"></option>
-          <option value="國軍退除役官兵輔導委員會" label="退輔會"></option>
-          <option value="原住民族委員會" label="原民會"></option>
-          <option value="客家委員會" label="客委會"></option>
-          <option value="行政院主計總處" label="主計總處"></option>
-          <option value="行政院人事行政總處" label="人事總處"></option>
-          <option value="中央選舉委員會" label="中選會"></option>
-          <option value="公平交易委員會" label="公平會"></option>
-          <option value="國家通訊傳播委員會" label="通傳會"></option>
-          <option value="國家通訊傳播委員會" label="NCC"></option>
-          <option value="核能安全委員會" label="核安會"></option>
-          <option value="國家運輸安全調查委員會" label="運安會"></option>
-          <option value="公務人員保障暨培訓委員會" label="保訓會"></option>
-          <option value="行政院" label="政院"></option>
-          <option value="立法院" label="立院"></option>
-          <option value="中央銀行"></option>
-          <option value="台灣糖業股份有限公司"></option>
-          <option value="台灣中油股份有限公司"></option>
-          <option value="台灣電力股份有限公司"></option>
-          <option value="台灣自來水股份有限公司"></option>
-          <option value="中國輸出入銀行"></option>
-          <option value="臺灣金融控股股份有限公司"></option>
-          <option value="臺灣土地銀行股份有限公司"></option>
-          <option value="財政部印刷廠"></option>
-          <option value="臺灣菸酒股份有限公司"></option>
-          <option value="中華郵政股份有限公司"></option>
-          <option value="國營臺灣鐵路股份有限公司"></option>
-          <option value="臺灣港務股份有限公司"></option>
-          <option value="桃園國際機場股份有限公司"></option>
-          <option value="中央存款保險股份有限公司"></option>
-          <option value="行政院國家發展基金"></option>
-          <option value="營建建設基金"></option>
-          <option value="住宅基金"></option>
-          <option value="新市鎮開發基金"></option>
-          <option value="中央都市更新基金"></option>
-          <option value="實施平均地權基金"></option>
-          <option value="國軍生產及服務作業基金"></option>
-          <option value="國軍老舊眷村改建基金"></option>
-          <option value="國防醫學大學軍事教育基金"></option>
-          <option value="國立大學校院校務基金"></option>
-          <option value="國立臺灣大學校務基金"></option>
-          <option value="國立臺灣大學重點科技研究學院校務基金"></option>
-          <option value="國立臺灣大學國際政經學院校務基金"></option>
-          <option value="國立政治大學校務基金"></option>
-          <option value="國立政治大學附設實驗國民小學校務基金"></option>
-          <option value="國立政治大學國際金融學院校務基金"></option>
-          <option value="國立清華大學校務基金"></option>
-          <option value="國立清華大學附設實驗國民小學校務基金"></option>
-          <option value="國立清華大學半導體研究學院校務基金"></option>
-          <option value="國立中興大學校務基金"></option>
-          <option value="國立中興大學循環經濟研究學院校務基金"></option>
-          <option value="國立成功大學校務基金"></option>
-          <option value="國立成功大學智慧半導體及永續製造學院校務基金"></option>
-          <option value="國立交通大學校務基金"></option>
-          <option value="國立中央大學校務基金"></option>
-          <option value="國立中央大學永續與綠能科技研究學院校務基金"></option>
-          <option value="國立中山大學校務基金"></option>
-          <option value="國立中山大學半導體及重點科技研究學院校務基金"></option>
-          <option value="國立中山大學國際金融研究學院校務基金"></option>
-          <option value="國立中正大學校務基金"></option>
-          <option value="國立臺灣海洋大學校務基金"></option>
-          <option value="國立陽明大學校務基金"></option>
-          <option value="國立東華大學校務基金"></option>
-          <option value="國立東華大學附設實驗國民小學校務基金"></option>
-          <option value="國立暨南國際大學校務基金"></option>
-          <option value="國立臺北大學校務基金"></option>
-          <option value="國立嘉義大學校務基金"></option>
-          <option value="國立嘉義大學附設實驗國民小學校務基金"></option>
-          <option value="國立高雄大學校務基金"></option>
-          <option value="國立臺東大學校務基金"></option>
-          <option value="國立臺東大學附設實驗國民小學校務基金"></option>
-          <option value="國立宜蘭大學校務基金"></option>
-          <option value="國立聯合大學校務基金"></option>
-          <option value="國立臺南大學校務基金"></option>
-          <option value="國立臺南大學附設實驗國民小學校務基金"></option>
-          <option value="國立金門大學校務基金"></option>
-          <option value="國立屏東大學校務基金"></option>
-          <option value="國立屏東大學附設實驗國民小學校務基金"></option>
-          <option value="國立陽明交通大學校務基金"></option>
-          <option value="國立陽明交通大學產學創新研究學院校務基金"></option>
-          <option value="國立臺灣師範大學校務基金"></option>
-          <option value="國立臺灣師範大學跨域科技產業創新研究學院校務基金"></option>
-          <option value="國立彰化師範大學校務基金"></option>
-          <option value="國立高雄師範大學校務基金"></option>
-          <option value="國立臺北教育大學校務基金"></option>
-          <option value="國立臺北教育大學附設實驗國民小學校務基金"></option>
-          <option value="國立新竹教育大學校務基金"></option>
-          <option value="國立新竹教育大學附設實驗國民小學校務基金"></option>
-          <option value="國立臺中教育大學校務基金"></option>
-          <option value="國立臺中教育大學附設實驗國民小學校務基金"></option>
-          <option value="國立屏東教育大學校務基金"></option>
-          <option value="國立屏東教育大學附設實驗國民小學校務基金"></option>
-          <option value="國立臺北藝術大學校務基金"></option>
-          <option value="國立臺灣藝術大學校務基金"></option>
-          <option value="國立臺南藝術大學校務基金"></option>
-          <option value="國立空中大學校務基金"></option>
-          <option value="國立臺灣科技大學校務基金"></option>
-          <option value="國立臺灣科技大學產學創新學院校務基金"></option>
-          <option value="國立臺北科技大學校務基金"></option>
-          <option value="國立臺北科技大學創新前瞻科技研究學院校務基金"></option>
-          <option value="國立雲林科技大學校務基金"></option>
-          <option value="國立虎尾科技大學校務基金"></option>
-          <option value="國立高雄第一科技大學校務基金"></option>
-          <option value="國立高雄應用科技大學校務基金"></option>
-          <option value="國立高雄海洋科技大學校務基金"></option>
-          <option value="國立屏東科技大學校務基金"></option>
-          <option value="國立澎湖科技大學校務基金"></option>
-          <option value="國立勤益科技大學校務基金"></option>
-          <option value="國立臺北護理健康大學校務基金"></option>
-          <option value="國立高雄餐旅大學校務基金"></option>
-          <option value="國立臺中科技大學校務基金"></option>
-          <option value="國立臺北商業大學校務基金"></option>
-          <option value="國立高雄科技大學校務基金"></option>
-          <option value="國立體育大學校務基金"></option>
-          <option value="國立臺灣體育運動大學校務基金"></option>
-          <option value="國立臺北護理學院校務基金"></option>
-          <option value="國立臺灣體育學院校務基金"></option>
-          <option value="國立臺北商業技術學院校務基金"></option>
-          <option value="國立臺中技術學院校務基金"></option>
-          <option value="國立高雄餐旅學院校務基金"></option>
-          <option value="國立屏東商業技術學院校務基金"></option>
-          <option value="國立金門技術學院校務基金"></option>
-          <option value="國立臺灣戲曲學院校務基金"></option>
-          <option value="國立臺中護理專科學校校務基金"></option>
-          <option value="國立臺南護理專科學校校務基金"></option>
-          <option value="國立臺東專科學校校務基金"></option>
-          <option value="國立臺灣大學附設醫院作業基金"></option>
-          <option value="國立臺灣大學附設醫院北護分院作業基金"></option>
-          <option value="國立臺灣大學附設醫院雲林分院作業基金"></option>
-          <option value="國立臺灣大學附設醫院金山分院作業基金"></option>
-          <option value="國立臺灣大學附設醫院新竹分院作業基金"></option>
-          <option value="國立臺灣大學附設醫院竹東分院作業基金"></option>
-          <option value="國立臺灣大學附設醫院新竹生醫園區分院作業基金"></option>
-          <option value="國立臺灣大學附設醫院新竹臺大分院作業基金"></option>
-          <option value="國立臺灣大學附設醫院癌醫中心分院作業基金"></option>
-          <option value="國立成功大學附設醫院作業基金"></option>
-          <option value="國立陽明交通大學附設醫院作業基金"></option>
-          <option value="教育部所屬機構作業基金"></option>
-          <option value="國立自然科學博物館作業基金"></option>
-          <option value="國立科學工藝博物館作業基金"></option>
-          <option value="國立海洋生物博物館作業基金"></option>
-          <option value="國立歷史博物館作業基金"></option>
-          <option value="國立臺灣科學教育館作業基金"></option>
-          <option value="國立臺灣圖書館作業基金"></option>
-          <option value="國立海洋科技博物館作業基金"></option>
-          <option value="國立高級中等學校校務基金"></option>
-          <option value="法務部矯正機關作業基金"></option>
-          <option value="經濟作業基金"></option>
-          <option value="科技產業園區作業基金"></option>
-          <option value="產業園區開發管理基金"></option>
-          <option value="水資源作業基金"></option>
-          <option value="溫泉事業發展基金"></option>
-          <option value="交通作業基金"></option>
-          <option value="民航事業作業基金"></option>
-          <option value="國道公路建設管理基金"></option>
-          <option value="鐵道發展基金"></option>
-          <option value="觀光發展基金"></option>
-          <option value="臺鐵局撥入資產及債務管理基金"></option>
-          <option value="國軍退除役官兵安置基金"></option>
-          <option value="森林保育事業管理處"></option>
-          <option value="清境農場"></option>
-          <option value="福壽山農場"></option>
-          <option value="武陵農場"></option>
-          <option value="彰化農場"></option>
-          <option value="臺東農場"></option>
-          <option value="榮民醫療作業基金"></option>
-          <option value="臺北榮民總醫院作業基金"></option>
-          <option value="臺中榮民總醫院作業基金"></option>
-          <option value="高雄榮民總醫院作業基金"></option>
-          <option value="屏東榮民總醫院作業基金"></option>
-          <option value="科學園區管理局作業基金"></option>
-          <option value="農業作業基金"></option>
-          <option value="種苗改良繁殖作業基金"></option>
-          <option value="畜產改良作業基金"></option>
-          <option value="農業科技園區作業基金"></option>
-          <option value="農田水利事業作業基金"></option>
-          <option value="宜蘭農田水利事業作業基金"></option>
-          <option value="北基農田水利事業作業基金"></option>
-          <option value="桃園農田水利事業作業基金"></option>
-          <option value="石門農田水利事業作業基金"></option>
-          <option value="新竹農田水利事業作業基金"></option>
-          <option value="苗栗農田水利事業作業基金"></option>
-          <option value="臺中農田水利事業作業基金"></option>
-          <option value="南投農田水利事業作業基金"></option>
-          <option value="彰化農田水利事業作業基金"></option>
-          <option value="雲林農田水利事業作業基金"></option>
-          <option value="嘉南農田水利事業作業基金"></option>
-          <option value="高雄農田水利事業作業基金"></option>
-          <option value="屏東農田水利事業作業基金"></option>
-          <option value="臺東農田水利事業作業基金"></option>
-          <option value="花蓮農田水利事業作業基金"></option>
-          <option value="七星農田水利事業作業基金"></option>
-          <option value="瑠公農田水利事業作業基金"></option>
-          <option value="勞工保險局作業基金"></option>
-          <option value="醫療藥品基金"></option>
-          <option value="基隆醫院作業基金"></option>
-          <option value="臺北醫院作業基金"></option>
-          <option value="桃園醫院作業基金"></option>
-          <option value="苗栗醫院作業基金"></option>
-          <option value="豐原醫院作業基金"></option>
-          <option value="臺中醫院作業基金"></option>
-          <option value="彰化醫院作業基金"></option>
-          <option value="南投醫院作業基金"></option>
-          <option value="嘉義醫院作業基金"></option>
-          <option value="朴子醫院作業基金"></option>
-          <option value="新營醫院作業基金"></option>
-          <option value="臺南醫院作業基金"></option>
-          <option value="旗山醫院作業基金"></option>
-          <option value="澎湖醫院作業基金"></option>
-          <option value="屏東醫院作業基金"></option>
-          <option value="恆春旅遊醫院作業基金"></option>
-          <option value="臺東醫院作業基金"></option>
-          <option value="花蓮醫院作業基金"></option>
-          <option value="玉里醫院作業基金"></option>
-          <option value="桃園療養院作業基金"></option>
-          <option value="八里療養院作業基金"></option>
-          <option value="草屯療養院作業基金"></option>
-          <option value="嘉南療養院作業基金"></option>
-          <option value="樂生療養院作業基金"></option>
-          <option value="胸腔病院作業基金"></option>
-          <option value="金門醫院作業基金"></option>
-          <option value="管制藥品製藥工廠作業基金"></option>
-          <option value="全民健康保險基金"></option>
-          <option value="國民年金保險基金"></option>
-          <option value="國立文化機構作業基金"></option>
-          <option value="國立歷史博物館作業基金"></option>
-          <option value="國立中正紀念堂管理處作業基金"></option>
-          <option value="國立國父紀念館作業基金"></option>
-          <option value="故宮文物藝術發展基金"></option>
-          <option value="原住民族綜合發展基金"></option>
-          <option value="原住民族就業基金"></option>
-          <option value="考選業務基金"></option>
-          <option value="中央政府債務基金"></option>
-          <option value="中央研究院科學研究基金"></option>
-          <option value="行政院國家科學技術發展基金"></option>
-          <option value="離島建設基金"></option>
-          <option value="行政院公營事業民營化基金"></option>
-          <option value="花東地區永續發展基金"></option>
-          <option value="促進轉型正義基金"></option>
-          <option value="新住民發展基金"></option>
-          <option value="研發及產業訓儲替代役基金"></option>
-          <option value="警察消防海巡移民空勤人員及協勤民力安全基金"></option>
-          <option value="國土永續發展基金"></option>
-          <option value="學產基金"></option>
-          <option value="私立高級中等以上學校退場基金"></option>
-          <option value="毒品防制基金"></option>
-          <option value="經濟特別收入基金"></option>
-          <option value="推廣貿易基金"></option>
-          <option value="能源研究發展基金"></option>
-          <option value="石油基金"></option>
-          <option value="再生能源發展基金"></option>
-          <option value="中小企業發展基金"></option>
-          <option value="核能發電後端營運基金"></option>
-          <option value="航港建設基金"></option>
-          <option value="核子事故緊急應變基金"></option>
-          <option value="農業特別收入基金"></option>
-          <option value="農業發展基金"></option>
-          <option value="漁業發展基金"></option>
-          <option value="林務發展及造林基金"></option>
-          <option value="農業天然災害救助基金"></option>
-          <option value="農產品受進口損害救助基金"></option>
-          <option value="農村再生基金"></option>
-          <option value="就業安定基金"></option>
-          <option value="勞工權益基金"></option>
-          <option value="衛生福利特別收入基金"></option>
-          <option value="醫療發展基金"></option>
-          <option value="全民健康保險紓困基金"></option>
-          <option value="藥害救濟基金"></option>
-          <option value="菸害防制及衛生保健基金"></option>
-          <option value="預防接種受害救濟基金"></option>
-          <option value="疫苗基金"></option>
-          <option value="食品安全保護基金"></option>
-          <option value="社會福利基金"></option>
-          <option value="家庭暴力及性侵害防治基金"></option>
-          <option value="長照服務發展基金"></option>
-          <option value="社會福利基金"></option>
-          <option value="家庭暴力及性侵害防治基金"></option>
-          <option value="生產事故救濟基金"></option>
-          <option value="環境保護基金"></option>
-          <option value="空氣污染防制基金"></option>
-          <option value="資源回收管理基金"></option>
-          <option value="土壤及地下水污染整治基金"></option>
-          <option value="水污染防治基金"></option>
-          <option value="環境教育基金"></option>
-          <option value="溫室氣體管理基金"></option>
-          <option value="文化發展基金"></option>
-          <option value="運動發展基金"></option>
-          <option value="金融監督管理基金"></option>
-          <option value="海洋污染防治基金"></option>
-          <option value="通訊傳播監督管理基金"></option>
-          <option value="有線廣播電視事業發展基金"></option>
-          <option value="反托拉斯基金"></option>
-          <option value="運動發展基金"></option>
-          <option value="國軍營舍及設施改建基金"></option>
-          <option value="中央銀行" label="央行"></option>
-          <option value="台灣糖業股份有限公司" label="台糖"></option>
-          <option value="台灣中油股份有限公司" label="中油"></option>
-          <option value="台灣電力股份有限公司" label="台電"></option>
-          <option value="台灣自來水股份有限公司" label="台水"></option>
-          <option value="中國輸出入銀行" label="輸銀"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺銀"></option>
-          <option value="臺灣金融控股股份有限公司" label="金控"></option>
-          <option value="臺灣土地銀行股份有限公司" label="土銀"></option>
-          <option value="行政院國家發展基金" label="國發"></option>
-          <option value="營建建設基金" label="營建"></option>
-          <option value="住宅基金" label="住宅"></option>
-          <option value="新市鎮開發基金" label="新市鎮"></option>
-          <option value="中央都市更新基金" label="都更"></option>
-          <option value="實施平均地權基金" label="平權"></option>
-          <option value="實施平均地權基金" label="平均地權"></option>
-          <option value="國軍生產及服務作業基金" label="生服"></option>
-          <option value="國軍老舊眷村改建基金" label="眷改"></option>
-          <option value="國防醫學大學軍事教育基金" label="軍教"></option>
-          <option value="國防醫學大學軍事教育基金" label="國防醫"></option>
-          <option value="國立大學校院校務基金" label="大學"></option>
-          <option value="國立臺灣大學附設醫院作業基金" label="臺大醫"></option>
-          <option value="國立臺灣大學附設醫院作業基金" label="台大醫"></option>
-          <option value="國立臺灣大學附設醫院作業基金" label="臺大E"></option>
-          <option value="國立臺灣大學附設醫院作業基金" label="台大E"></option>
-          <option value="國立臺灣大學附設醫院北護分院作業基金" label="北護"></option>
-          <option value="國立臺灣大學附設醫院癌醫中心分院作業基金" label="癌醫"></option>
-          <option value="國立成功大學附設醫院作業基金" label="成大醫"></option>
-          <option value="國立成功大學附設醫院作業基金" label="成大E"></option>
-          <option value="國立陽明交通大學附設醫院作業基金" label="陽交大醫"></option>
-          <option value="國立陽明交通大學附設醫院作業基金" label="陽交大E"></option>
-          <option value="國立陽明交通大學附設醫院作業基金" label="陽明交大醫"></option>
-          <option value="國立陽明交通大學附設醫院作業基金" label="陽明交大E"></option>
-          <option value="國立陽明交通大學附設醫院作業基金" label="陽明交通大學附設醫院"></option>
-          <option value="教育部所屬機構作業基金" label="社教"></option>
-          <option value="教育部所屬機構作業基金" label="教育部所屬機構"></option>
-          <option value="國立自然科學博物館作業基金" label="科博"></option>
-          <option value="國立科學工藝博物館作業基金" label="科工"></option>
-          <option value="國立海洋生物博物館作業基金" label="海生"></option>
-          <option value="國立歷史博物館作業基金" label="史博"></option>
-          <option value="國立臺灣科學教育館作業基金" label="科教"></option>
-          <option value="國立臺灣圖書館作業基金" label="臺圖"></option>
-          <option value="國立臺灣圖書館作業基金" label="台圖"></option>
-          <option value="國立海洋科技博物館作業基金" label="海科"></option>
-          <option value="國立高級中等學校校務基金" label="高中"></option>
-          <option value="法務部矯正機關作業基金" label="矯正"></option>
-          <option value="法務部矯正機關作業基金" label="監所"></option>
-          <option value="經濟作業基金" label="經作"></option>
-          <option value="科技產業園區作業基金" label="科產"></option>
-          <option value="產業園區開發管理基金" label="產業園區"></option>
-          <option value="水資源作業基金" label="水資"></option>
-          <option value="水資源作業基金" label="水基金"></option>
-          <option value="溫泉事業發展基金" label="溫泉"></option>
-          <option value="交通作業基金" label="交作"></option>
-          <option value="民航事業作業基金" label="民航"></option>
-          <option value="國道公路建設管理基金" label="國道"></option>
-          <option value="鐵道發展基金" label="鐵道"></option>
-          <option value="觀光發展基金" label="觀光"></option>
-          <option value="國營臺灣鐵路股份有限公司" label="臺鐵"></option>
-          <option value="國軍退除役官兵安置基金" label="安置"></option>
-          <option value="森林保育事業管理處" label="森保處"></option>
-          <option value="清境農場" label="清境"></option>
-          <option value="福壽山農場" label="福壽山"></option>
-          <option value="武陵農場" label="武陵"></option>
-          <option value="榮民醫療作業基金" label="榮醫"></option>
-          <option value="臺北榮民總醫院作業基金" label="北榮"></option>
-          <option value="臺中榮民總醫院作業基金" label="中榮"></option>
-          <option value="高雄榮民總醫院作業基金" label="高榮"></option>
-          <option value="屏東榮民總醫院作業基金" label="屏榮"></option>
-          <option value="科學園區管理局作業基金" label="園區"></option>
-          <option value="科學園區管理局作業基金" label="科學園區"></option>
-          <option value="農業作業基金" label="農作"></option>
-          <option value="種苗改良繁殖作業基金" label="種苗"></option>
-          <option value="畜產改良作業基金" label="畜產"></option>
-          <option value="農業科技園區作業基金" label="農科"></option>
-          <option value="農田水利事業作業基金" label="農水"></option>
-          <option value="宜蘭農田水利事業作業基金" label="宜蘭農"></option>
-          <option value="北基農田水利事業作業基金" label="北基農"></option>
-          <option value="桃園農田水利事業作業基金" label="桃園農"></option>
-          <option value="石門農田水利事業作業基金" label="石門農"></option>
-          <option value="新竹農田水利事業作業基金" label="新竹農"></option>
-          <option value="苗栗農田水利事業作業基金" label="苗栗農"></option>
-          <option value="臺中農田水利事業作業基金" label="臺中農"></option>
-          <option value="南投農田水利事業作業基金" label="南投農"></option>
-          <option value="彰化農田水利事業作業基金" label="彰化農"></option>
-          <option value="雲林農田水利事業作業基金" label="雲林農"></option>
-          <option value="嘉南農田水利事業作業基金" label="嘉南農"></option>
-          <option value="高雄農田水利事業作業基金" label="高雄農"></option>
-          <option value="屏東農田水利事業作業基金" label="屏東農"></option>
-          <option value="臺東農田水利事業作業基金" label="臺東農"></option>
-          <option value="花蓮農田水利事業作業基金" label="花蓮農"></option>
-          <option value="七星農田水利事業作業基金" label="七星"></option>
-          <option value="瑠公農田水利事業作業基金" label="瑠公"></option>
-          <option value="勞工保險局作業基金" label="勞保"></option>
-          <option value="醫療藥品基金" label="醫療藥品"></option>
-          <option value="醫療藥品基金" label="醫藥"></option>
-          <option value="管制藥品製藥工廠作業基金" label="製藥"></option>
-          <option value="全民健康保險基金" label="健保"></option>
-          <option value="國民年金保險基金" label="國保"></option>
-          <option value="國立文化機構作業基金" label="文化"></option>
-          <option value="國立中正紀念堂管理處作業基金" label="中正紀"></option>
-          <option value="國立國父紀念館作業基金" label="國父紀"></option>
-          <option value="故宮文物藝術發展基金" label="故宮"></option>
-          <option value="原住民族綜合發展基金" label="原民"></option>
-          <option value="原住民族綜合發展基金" label="綜發"></option>
-          <option value="考選業務基金" label="考選"></option>
-          <option value="中央政府債務基金" label="債務"></option>
-          <option value="中央研究院科學研究基金" label="科研"></option>
-          <option value="中央研究院科學研究基金" label="中研院"></option>
-          <option value="行政院國家科學技術發展基金" label="科發"></option>
-          <option value="離島建設基金" label="離島"></option>
-          <option value="行政院公營事業民營化基金" label="民營化"></option>
-          <option value="花東地區永續發展基金" label="花東"></option>
-          <option value="促進轉型正義基金" label="促轉"></option>
-          <option value="新住民發展基金" label="新住民"></option>
-          <option value="研發及產業訓儲替代役基金" label="替代役"></option>
-          <option value="警察消防海巡移民空勤人員及協勤民力安全基金" label="警民"></option>
-          <option value="國土永續發展基金" label="國土"></option>
-          <option value="學產基金" label="學產"></option>
-          <option value="私立高級中等以上學校退場基金" label="私校"></option>
-          <option value="私立高級中等以上學校退場基金" label="退場"></option>
-          <option value="毒品防制基金" label="毒品"></option>
-          <option value="毒品防制基金" label="毒防"></option>
-          <option value="經濟特別收入基金" label="經特"></option>
-          <option value="推廣貿易基金" label="推貿"></option>
-          <option value="推廣貿易基金" label="貿易"></option>
-          <option value="能源研究發展基金" label="能源"></option>
-          <option value="石油基金" label="石油"></option>
-          <option value="再生能源發展基金" label="再生"></option>
-          <option value="中小企業發展基金" label="中小"></option>
-          <option value="核能發電後端營運基金" label="後端"></option>
-          <option value="航港建設基金" label="航港"></option>
-          <option value="核子事故緊急應變基金" label="核子"></option>
-          <option value="核子事故緊急應變基金" label="事故"></option>
-          <option value="農業特別收入基金" label="農特"></option>
-          <option value="農業發展基金" label="農發"></option>
-          <option value="漁業發展基金" label="漁發"></option>
-          <option value="林務發展及造林基金" label="林務"></option>
-          <option value="農業天然災害救助基金" label="天災"></option>
-          <option value="農產品受進口損害救助基金" label="農損"></option>
-          <option value="農村再生基金" label="農再"></option>
-          <option value="就業安定基金" label="就安"></option>
-          <option value="衛生福利特別收入基金" label="衛特"></option>
-          <option value="醫療發展基金" label="醫發"></option>
-          <option value="全民健康保險紓困基金" label="紓困"></option>
-          <option value="藥害救濟基金" label="藥害"></option>
-          <option value="菸害防制及衛生保健基金" label="菸害"></option>
-          <option value="預防接種受害救濟基金" label="接種"></option>
-          <option value="疫苗基金" label="疫苗"></option>
-          <option value="食品安全保護基金" label="食安"></option>
-          <option value="社會福利基金" label="社福"></option>
-          <option value="家庭暴力及性侵害防治基金" label="家防"></option>
-          <option value="長照服務發展基金" label="長照"></option>
-          <option value="生產事故救濟基金" label="生產"></option>
-          <option value="環境保護基金" label="環保"></option>
-          <option value="空氣污染防制基金" label="空污"></option>
-          <option value="土壤及地下水污染整治基金" label="土污"></option>
-          <option value="水污染防治基金" label="水污"></option>
-          <option value="環境教育基金" label="環教"></option>
-          <option value="溫室氣體管理基金" label="溫管"></option>
-          <option value="文化發展基金" label="文發"></option>
-          <option value="運動發展基金" label="運發"></option>
-          <option value="金融監督管理基金" label="金管"></option>
-          <option value="海洋污染防治基金" label="海污"></option>
-          <option value="通訊傳播監督管理基金" label="通傳"></option>
-          <option value="有線廣播電視事業發展基金" label="有線"></option>
-          <option value="反托拉斯基金" label="反托拉斯"></option>
-          <option value="國軍營舍及設施改建基金" label="營改"></option>
-          <option value="財政部印刷廠" label="印刷廠"></option>
-          <option value="臺灣菸酒股份有限公司" label="菸酒"></option>
-          <option value="中華郵政股份有限公司" label="郵政"></option>
-          <option value="國營臺灣鐵路股份有限公司" label="台鐵"></option>
-          <option value="臺灣港務股份有限公司" label="港務"></option>
-          <option value="桃園國際機場股份有限公司" label="桃機"></option>
-          <option value="桃園國際機場股份有限公司" label="機場"></option>
-          <option value="中央存款保險股份有限公司" label="存保"></option>
-          <option value="中央銀行" label="中央銀行(合併)"></option>
-          <option value="中央銀行" label="中央銀行(個別)"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺灣金融控股公司"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺灣金融控股公司(合併)"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺灣金控公司"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺灣金控(個別)"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺灣金控"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺灣銀行公司"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺灣銀行"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺銀人壽保險公司"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺銀人壽公司"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺銀人壽"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺銀綜合證券公司"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺銀證券公司"></option>
-          <option value="臺灣金融控股股份有限公司" label="臺銀證券"></option>
-          <option value="臺灣土地銀行股份有限公司" label="臺灣土地銀行公司"></option>
-          <option value="臺灣港務股份有限公司" label="臺灣港務公司(合併)"></option>
-          <option value="臺灣港務股份有限公司" label="臺灣港務公司"></option>
-          <option value="臺灣港務股份有限公司" label="臺灣港務(個別)"></option>
-          <option value="臺灣港務股份有限公司" label="臺灣港務港勤公司"></option>
-          <option value="臺灣港務股份有限公司" label="臺灣港務港勤"></option>
-          <option value="臺灣港務股份有限公司" label="高雄港區土地開發公司"></option>
-          <option value="臺灣港務股份有限公司" label="高雄港區土地開發"></option>
-          <option value="桃園國際機場股份有限公司" label="桃園國際機場公司"></option>
-        </datalist>
+          <input type="search" id="searchInput" placeholder="搜尋關鍵字..." autocomplete="off" enterkeyhint="search" aria-label="搜尋關鍵字" list="fund-name-list">
+        <!-- 中央主管機關（自行整理）、基金名稱與別名（內容抽至 fund-names.json，於啟動時載入） -->
+        <datalist id="fund-name-list"></datalist>
           <button id="clear-search-btn" type="button" title="清除搜尋" hidden aria-label="清除搜尋"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
         </div>
-        <button id="search-action-button" class="btn-primary">搜尋</button>
-        <select id="fileFilterDropdown">
+        <button id="search-action-button" type="button" class="btn-primary">搜尋</button>
+        <select id="fileFilterDropdown" aria-label="依檔案篩選搜尋結果">
           <option value="all">所有檔案</option>
         </select>
       </div>
 
       <div class="file-switch-section">
-        <select id="fileSwitchDropdown" title="在已載入的檔案之間切換">
+        <select id="fileSwitchDropdown" title="在已載入的檔案之間切換" aria-label="切換已載入檔案">
           <option value="">-- 選擇檔案 --</option>
         </select>
       </div>
 
       <div class="nav-section">
-        <button id="go-to-first-page" title="第一頁" aria-label="第一頁"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevrons-left"/></svg></button>
-        <button id="prev-page" title="上一頁" aria-label="上一頁"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"/></svg></button>
+        <button id="go-to-first-page" type="button" title="第一頁" aria-label="第一頁"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevrons-left"/></svg></button>
+        <button id="prev-page" type="button" title="上一頁" aria-label="上一頁"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"/></svg></button>
         <div id="page-num-display">第 - / - 頁</div>
-        <button id="next-page" title="下一頁" aria-label="下一頁"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></button>
-        <input type="number" id="page-to-go" min="1" value="1" title="前往頁面">
-        <button id="go-to-page-btn" class="btn-secondary">前往</button>
+        <button id="next-page" type="button" title="下一頁" aria-label="下一頁"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></button>
+        <input type="number" id="page-to-go" min="1" value="1" inputmode="numeric" title="前往頁面" aria-label="前往頁碼">
+        <button id="go-to-page-btn" type="button" class="btn-secondary">前往</button>
       </div>
 
       <button id="install-app-btn" class="btn-secondary" type="button" hidden title="安裝成 App" aria-label="安裝成 App"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg> 安裝 App</button>
 
-      <button id="changelog-btn" class="btn-secondary" type="button" title="查看更新紀錄" aria-label="查看更新紀錄"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-info"/></svg> 更新紀錄</button>
+      <button id="changelog-btn" class="btn-secondary" type="button" title="查看更新紀錄" aria-label="查看更新紀錄"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-info"/></svg><span class="btn-label">更新紀錄</span></button>
 
-      <div class="app-version">v2 · 2026-09</div>
+      <div class="app-version">v2</div>
     </header>
 
     <main id="main-content">
@@ -709,9 +161,9 @@
         <!-- Empty State -->
         <div id="empty-state-wrap">
           <div id="empty-state" class="empty-state-guide" role="button" tabindex="0">
-            <div class="icon" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-file-text"/></svg></div>
+            <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-file-text"/></svg>
             <h2>開始您的專案</h2>
-            <p>點這裡開啟 PDF，即可使用關鍵字搜尋、分頁筆記等功能。</p>
+            <p>點這裡開啟 PDF 或 Word（.docx），即可使用關鍵字搜尋、分頁筆記與標記等功能。</p>
           </div>
           <!-- instructions.html was precached but had no way in from the UI -->
           <a id="help-link" href="instructions.html" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book-open"/></svg> 使用說明</a>
@@ -734,22 +186,24 @@
       <div id="search-results-panel">
         <h3 id="results-panel-header" title="展開或收起搜尋結果">
           <span class="panel-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> 搜尋結果</span>
+          <span id="results-keyword-chip"></span>
           <span id="results-count"></span>
           <span class="results-stepper">
             <button id="prev-result-btn" type="button" title="上一筆結果" aria-label="上一筆結果"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"/></svg></button>
             <button id="next-result-btn" type="button" title="下一筆結果" aria-label="下一筆結果"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></button>
+            <button id="results-clear-btn" type="button" title="清除搜尋" aria-label="清除搜尋"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
           </span>
         </h3>
         <button id="results-collapse-btn" type="button" title="收起搜尋結果" aria-label="收起搜尋結果"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
         <div id="panel-dropdown-container">
-          <select id="panelFileFilterDropdown">
+          <select id="panelFileFilterDropdown" aria-label="依檔案篩選搜尋結果">
             <option value="all">所有檔案</option>
           </select>
-          <select id="panelResultsDropdown">
+          <select id="panelResultsDropdown" aria-label="跳至搜尋結果頁面">
             <option value="">搜尋結果</option>
           </select>
-        <button id="results-view-toggle" title="切換列表／縮圖：橫式（寬）的文件建議用列表，直式（長）的文件建議用縮圖" aria-label="切換列表／縮圖：橫式（寬）的文件建議用列表，直式（長）的文件建議用縮圖"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-layout-grid"/></svg><span id="results-view-label">縮圖</span></button>
-        <button id="export-results-pdf-btn" title="把搜尋到的頁面匯出成一份含目錄的 PDF" aria-label="把搜尋到的頁面匯出成一份含目錄的 PDF"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-file-down"/></svg> 匯出結果 PDF</button>
+          <button id="results-view-toggle" type="button" title="切換列表／縮圖：橫式（寬）的文件建議用列表，直式（長）的文件建議用縮圖" aria-label="切換列表／縮圖：橫式（寬）的文件建議用列表，直式（長）的文件建議用縮圖"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-layout-grid"/></svg><span id="results-view-label">縮圖</span></button>
+          <button id="export-results-pdf-btn" type="button" title="把搜尋到的頁面匯出成一份含目錄的 PDF" aria-label="把搜尋到的頁面匯出成一份含目錄的 PDF"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-file-down"/></svg><span class="export-label-full">匯出結果 PDF</span><span class="export-label-short">匯出 PDF</span></button>
         </div>
         <div id="results-list"></div>
       </div>
@@ -768,64 +222,64 @@
 
     <!-- Floating Action Buttons -->
     <div id="floating-action-buttons" class="fab-container">
-      <!-- Overlay Panel Trigger (Mobile Speed Dial) -->
-      <button id="main-fab" class="btn-primary" title="工具選單" aria-label="工具選單">
-        <span class="icon" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wrench"/></svg></span>
+      <!-- Overlay Panel Trigger (Mobile & Tablet Speed Dial) -->
+      <button id="main-fab" type="button" class="btn-primary" title="工具選單" aria-label="工具選單" aria-expanded="false" aria-controls="fab-speed-dial">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wrench"/></svg>
         <span class="fab-label">工具</span>
       </button>
 
       <div class="fab-menu" id="fab-speed-dial">
         <div class="fab-group-label">分享與截圖</div>
-        <button id="share-page-btn" class="btn-secondary" title="分享 PDF" aria-label="分享 PDF">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share-2"/></svg></span>
+        <button id="share-page-btn" type="button" class="btn-secondary" data-label="分享截圖" title="分享此頁圖片 (HD)" aria-label="分享此頁圖片">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share-2"/></svg>
         </button>
-        <button id="share-link-btn" class="btn-secondary" title="分享本站連結" aria-label="分享本站連結">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-link-2"/></svg></span>
+        <button id="share-link-btn" type="button" class="btn-secondary" data-label="分享連結" title="分享本站連結" aria-label="分享本站連結">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-link-2"/></svg>
         </button>
 
         <div class="fab-divider"></div>
         <div class="fab-group-label">顯示</div>
-        <button id="fab-fit-width-btn" class="btn-secondary fit-width-btn" title="符合寬度" aria-label="符合寬度">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-move-horizontal"/></svg></span>
+        <button id="fab-fit-width-btn" type="button" class="btn-secondary fit-width-btn" data-label="符合寬度" title="符合寬度" aria-label="符合寬度">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-move-horizontal"/></svg>
         </button>
-        <button id="fab-fit-height-btn" class="btn-secondary fit-height-btn" title="符合高度" aria-label="符合高度">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-move-vertical"/></svg></span>
+        <button id="fab-fit-height-btn" type="button" class="btn-secondary fit-height-btn" data-label="符合高度" title="符合高度" aria-label="符合高度">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-move-vertical"/></svg>
         </button>
-        <button id="reading-mode-btn" class="btn-secondary" title="閱讀模式：隱藏按鈕，輕點畫面叫回" aria-label="閱讀模式">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book-open"/></svg></span>
+        <button id="reading-mode-btn" type="button" class="btn-secondary" data-label="閱讀模式" title="閱讀模式：隱藏按鈕，輕點畫面叫回" aria-label="閱讀模式">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book-open"/></svg>
         </button>
 
         <div class="fab-divider"></div>
         <div class="fab-group-label">文字工具</div>
-        <button id="toggle-underline-btn" class="btn-secondary" title="切換搜尋底線" aria-label="切換搜尋底線">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-underline"/></svg></span>
+        <button id="toggle-underline-btn" type="button" class="btn-secondary" data-label="搜尋底線" title="切換搜尋底線" aria-label="切換搜尋底線">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-underline"/></svg>
         </button>
-        <button id="toggle-highlighter-btn" class="btn-secondary" title="螢光筆標記選擇內容" aria-label="螢光筆標記選擇內容">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-highlighter"/></svg></span>
+        <button id="toggle-highlighter-btn" type="button" class="btn-secondary" data-label="螢光筆" title="開啟／關閉螢光筆標記" aria-label="螢光筆標記">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-highlighter"/></svg>
         </button>
-        <button id="clear-highlighter-btn" class="btn-secondary" title="清除本頁標記" aria-label="清除本頁標記">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg></span>
+        <button id="clear-highlighter-btn" type="button" class="btn-secondary" data-label="清除標記" title="清除本頁標記" aria-label="清除本頁標記">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg>
         </button>
 
         <div class="fab-divider"></div>
         <div class="fab-group-label">選取與筆記</div>
-        <button id="toggle-text-selection-btn" class="btn-secondary" title="選擇文字" aria-label="選擇文字">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-text-cursor"/></svg></span>
+        <button id="toggle-text-selection-btn" type="button" class="btn-secondary" data-label="選取文字" title="開啟／關閉文字選取" aria-label="選取文字">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-text-cursor"/></svg>
         </button>
-        <button id="toggle-paragraph-selection-btn" class="btn-secondary" title="選擇段落" aria-label="選擇段落">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pilcrow"/></svg></span>
+        <button id="toggle-paragraph-selection-btn" type="button" class="btn-secondary" data-label="選取段落" title="點擊段落快速選取" aria-label="選取段落">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pilcrow"/></svg>
         </button>
-        <button id="copy-page-text-btn" class="btn-secondary" title="複製選擇內容" aria-label="複製選擇內容">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clipboard-copy"/></svg></span>
+        <button id="copy-page-text-btn" type="button" class="btn-secondary" data-label="複製整頁" title="複製本頁全部文字" aria-label="複製本頁全部文字">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clipboard-copy"/></svg>
         </button>
-        <button id="view-notes-btn" class="btn-secondary" title="所有分頁筆記" aria-label="所有分頁筆記">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-notebook-text"/></svg></span>
+        <button id="view-notes-btn" type="button" class="btn-secondary" data-label="檢視筆記" title="所有分頁筆記" aria-label="所有分頁筆記">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-notebook-text"/></svg>
         </button>
-        <button id="toggle-local-magnifier-btn" class="btn-secondary" title="放大鏡 (點擊 PDF)" aria-label="放大鏡 (點擊 PDF)">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-zoom-in"/></svg></span>
+        <button id="toggle-local-magnifier-btn" type="button" class="btn-secondary" data-label="放大鏡" title="開啟／關閉放大鏡" aria-label="放大鏡">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-zoom-in"/></svg>
         </button>
-        <button id="toggle-notes-btn" class="btn-secondary" title="新增筆記 (點擊 PDF)" aria-label="新增筆記 (點擊 PDF)">
-          <span class="icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pin"/></svg></span>
+        <button id="toggle-notes-btn" type="button" class="btn-secondary" data-label="新增筆記" title="點擊頁面新增筆記" aria-label="新增筆記">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pin"/></svg>
         </button>
       </div>
     </div>
@@ -837,15 +291,15 @@
 
     <!-- Zoom Controls Overlay -->
     <div class="page-nav-overlay">
-      <button id="zoom-out-btn" class="zoom-out-btn" title="縮小" aria-label="縮小"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-minus"/></svg></button>
+      <button id="zoom-out-btn" type="button" class="zoom-out-btn" title="縮小" aria-label="縮小"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-minus"/></svg></button>
       <div id="zoom-level-display">100%</div>
-      <button id="zoom-in-btn" class="zoom-in-btn" title="放大" aria-label="放大"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
+      <button id="zoom-in-btn" type="button" class="zoom-in-btn" title="放大" aria-label="放大"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
       <div class="toolbar-divider"></div>
-      <button id="fit-width-btn" class="fit-width-btn">寬度</button>
-      <button id="fit-height-btn" class="fit-height-btn">高度</button>
+      <button id="fit-width-btn" type="button" class="fit-width-btn">寬度</button>
+      <button id="fit-height-btn" type="button" class="fit-height-btn">高度</button>
       <div class="toolbar-divider"></div>
       <div id="page-chip" aria-live="polite">–/–</div>
-      <input type="range" id="page-slider" min="1" max="1" value="1" disabled>
+      <input type="range" id="page-slider" min="1" max="1" value="1" aria-label="跳至頁碼" disabled>
     </div>
 
     <!-- Loading Overlay -->
@@ -867,7 +321,7 @@
       <div class="modal-content">
         <div class="modal-header">
           <h3 id="changelog-title">更新紀錄</h3>
-          <button id="close-changelog" class="close-btn" title="關閉" aria-label="關閉更新紀錄"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
+          <button id="close-changelog" type="button" class="close-btn" title="關閉" aria-label="關閉更新紀錄"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
         </div>
         <div id="changelog-body" class="modal-body"></div>
         <div class="modal-footer">
@@ -880,15 +334,15 @@
       <div class="modal-content">
         <div class="modal-header">
           <h3 id="note-modal-title">新增筆記</h3>
-          <button id="close-note-modal" class="close-btn" title="關閉" aria-label="關閉筆記視窗"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
+          <button id="close-note-modal" type="button" class="close-btn" title="關閉" aria-label="關閉筆記視窗"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
         </div>
         <div class="modal-body">
           <textarea id="note-content" placeholder="在此輸入筆記內容..."></textarea>
         </div>
         <div class="modal-footer">
-          <button id="delete-note-btn" class="btn-danger" style="display:none;">刪除</button>
-          <button id="cancel-note-btn" class="btn-secondary">取消</button>
-          <button id="save-note-btn" class="btn-primary">儲存筆記</button>
+          <button id="delete-note-btn" type="button" class="btn-danger" style="display:none;">刪除</button>
+          <button id="cancel-note-btn" type="button" class="btn-secondary">取消</button>
+          <button id="save-note-btn" type="button" class="btn-primary">儲存筆記</button>
         </div>
       </div>
     </div>
@@ -898,34 +352,40 @@
       <div class="modal-content side-panel">
         <div class="modal-header">
           <h3 id="notes-list-title">所有分頁筆記</h3>
-          <button id="close-notes-list" class="close-btn" title="關閉" aria-label="關閉筆記清單"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
+          <button id="close-notes-list" type="button" class="close-btn" title="關閉" aria-label="關閉筆記清單"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
         </div>
         <div id="notes-list-container" class="modal-body">
           <!-- Notes will be loaded here -->
         </div>
         <div class="modal-footer backup-actions">
-          <button id="export-notes-btn" class="btn-secondary" title="將所有筆記匯出為 JSON 檔案" aria-label="將所有筆記匯出為 JSON 檔案"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg> 匯出備份</button>
-          <button id="import-notes-trigger-btn" class="btn-secondary" title="從 JSON 備份檔案匯入筆記" aria-label="從 JSON 備份檔案匯入筆記"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg> 匯入備份</button>
+          <button id="export-notes-btn" type="button" class="btn-secondary" title="將所有筆記匯出為 JSON 檔案" aria-label="將所有筆記匯出為 JSON 檔案"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg> 匯出備份</button>
+          <button id="import-notes-trigger-btn" type="button" class="btn-secondary" title="從 JSON 備份檔案匯入筆記" aria-label="從 JSON 備份檔案匯入筆記"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg> 匯入備份</button>
           <input type="file" id="import-notes-input" accept=".json" class="sr-only">
         </div>
       </div>
     </div>
 
-    <!-- Magnifier Zoom Controls -->
-    <div id="local-magnifier-zoom-controls" class="magnifier-zoom-overlay" style="display: none;">
-      <label>縮放：</label>
-      <select id="local-magnifier-zoom-selector">
-        <option value="1.5">1.5x</option>
-        <option value="2.0" selected>2.0x</option>
-        <option value="2.5">2.5x</option>
-        <option value="3.0">3.0x</option>
-        <option value="3.5">3.5x</option>
-      </select>
+    <!-- Active Tool Status Bar -->
+    <div id="active-tool-bar" class="no-print" role="region" aria-label="目前使用中的工具" hidden>
+      <span id="active-tool-label"></span>
+      <div id="local-magnifier-zoom-controls" hidden>
+        <label for="local-magnifier-zoom-selector">縮放</label>
+        <select id="local-magnifier-zoom-selector" aria-label="放大鏡縮放倍率">
+          <option value="1.5">1.5x</option>
+          <option value="2.0" selected>2.0x</option>
+          <option value="2.5">2.5x</option>
+          <option value="3.0">3.0x</option>
+          <option value="3.5">3.5x</option>
+        </select>
+      </div>
+      <button id="active-tool-clear-btn" type="button" class="btn-secondary" hidden>清除本頁</button>
+      <button id="active-tool-copy-btn" type="button" class="btn-secondary" hidden>複製本頁</button>
+      <button id="active-tool-done-btn" type="button" class="btn-primary">完成</button>
     </div>
   </div>
 
   <!-- Scripts -->
-  <script type="module" src="./script.js?v=2026.10.22"></script>
+  <script type="module" src="./script.js?v=2026.11.19"></script>
 </body>
 
 </html>

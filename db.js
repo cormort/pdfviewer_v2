@@ -84,6 +84,19 @@ export function getFiles() {
   });
 }
 
+export function countFiles() {
+  return new Promise((resolve, reject) => {
+    if (!db) {
+      reject(new Error('DB not initialized'));
+      return;
+    }
+    const transaction = db.transaction(STORE_NAME, 'readonly');
+    const request = transaction.objectStore(STORE_NAME).count();
+    request.onerror = (event) => reject(event.target.error);
+    request.onsuccess = (event) => resolve(event.target.result || 0);
+  });
+}
+
 export function clearAllFiles() {
   return new Promise((resolve, reject) => {
     if (!db) {
