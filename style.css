@@ -1852,6 +1852,54 @@ button:focus-visible {
     }
 }
 
+/* Laptop widths: the toolbar is one row and only the search box can shrink, so
+   trim the other items to keep long keywords readable. No control is hidden. */
+@media screen and (min-width: 1101px) and (max-width: 1679px) and (min-height: 501px) {
+    #toolbar {
+        padding: 12px;
+        gap: 8px;
+    }
+
+    #fileSwitchDropdown {
+        max-width: clamp(88px, 50vw - 470px, 200px);
+    }
+
+    #fileFilterDropdown {
+        max-width: clamp(96px, 50vw - 532px, 180px);
+    }
+
+    .nav-section {
+        gap: 4px;
+    }
+
+    #go-to-first-page,
+    #prev-page,
+    #next-page {
+        width: 34px;
+        min-width: 34px;
+        padding: 0;
+    }
+
+    #page-num-display {
+        max-width: 118px;
+    }
+
+    #changelog-btn .btn-label {
+        display: none;
+    }
+
+    /* Icon only: its label is a bare text node; title and aria-label remain. */
+    #install-app-btn {
+        font-size: 0;
+    }
+
+    #install-app-btn .icon {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+    }
+}
+
 /* Compact single-row toolbar & narrower side panel on tablet / touch laptops */
 @media screen and (min-width: 769px) and (max-width: 1100px) and (min-height: 501px),
        screen and (min-width: 769px) and (max-width: 1100px) and (orientation: portrait),
