@@ -1,4 +1,4 @@
-import { initDB, saveFiles, getFiles, countFiles, saveNote, getNotes, updateNote, deleteNote, exportAllNotes, importAllNotes, getNotesForFile, clearAllFiles } from './db.js?v=2026.11.19';
+import { initDB, saveFiles, getFiles, countFiles, saveNote, getNotes, updateNote, deleteNote, exportAllNotes, importAllNotes, getNotesForFile, clearAllFiles } from './db.js?v=2026.12.15';
 
 // PDF.js is configured in index.html via ES module import
 // The global pdfjsLib is set there, we just verify it's available
@@ -273,7 +273,7 @@ async function loadAndProcessFiles(files) {
         return new Promise((resolve) => {
             if (isDocx(file)) {
                 docxQueue = docxQueue
-                    .then(() => import('./docx.js?v=2026.11.19'))
+                    .then(() => import('./docx.js?v=2026.12.15'))
                     .then(({ docxToPdf }) => docxToPdf(file, isMobileView(), (n, total) =>
                         showLoadingOverlay(`轉換 Word 文件中... ${n} / ${total} 頁`)))
                     .then(data => {
@@ -3495,9 +3495,9 @@ document.getElementById('update-reload-btn')?.addEventListener('click', async ()
 // the pdf.js worker unreadable. Drop the worker and its caches, keep IndexedDB.
 document.getElementById('force-update-btn')?.addEventListener('click', async () => {
     try {
-        const regs = await navigator.serviceWorker?.getRegistrations() || [];
-        await Promise.all(regs.map(r => r.unregister()));
-        await Promise.all((await caches.keys()).map(key => caches.delete(key)));
+        // 只處理自己的：cormort.github.io 上的其他專案共用同一網域的 worker 與快取
+        await (await navigator.serviceWorker?.getRegistration())?.unregister();
+        await Promise.all((await caches.keys()).filter(key => key.startsWith('pdf-studio-')).map(key => caches.delete(key)));
     } catch (e) { console.warn('Force update cleanup failed', e); }
     window.location.reload();
 });

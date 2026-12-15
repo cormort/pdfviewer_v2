@@ -129,7 +129,8 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(key => key !== CACHE_VERSION).map(key => caches.delete(key))
+        // 只刪自己的舊版：cormort.github.io 上的其他專案共用同一網域的快取空間
+        keys.filter(key => key.startsWith('pdf-studio-') && key !== CACHE_VERSION).map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
   );
