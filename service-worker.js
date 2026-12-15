@@ -144,6 +144,8 @@ self.addEventListener('fetch', event => {
   // Analytics and anything else off this origin stays on the network. It is
   // not part of the app, and caching it would only hide failures.
   if (url.origin !== self.location.origin) return;
+  // 介紹影片不攔截也不快取：檔案大，且要保留 Range 才能拖曳
+  if (url.pathname.includes('/videos/')) return;
 
   event.respondWith(isImmutable(url) ? cacheFirst(request) : networkFirst(request));
 });
